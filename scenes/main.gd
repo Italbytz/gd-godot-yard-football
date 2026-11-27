@@ -1462,23 +1462,31 @@ func _setup_focus_routing() -> void:
 	if ui_lobby_panel is CouchMenuShell:
 		var shell := ui_lobby_panel as CouchMenuShell
 		var back_p := shell.get_back_button(CouchMenuShell.Page.PLAYERS)
-		for i in range(ui_lobby_slot_team_btns.size()):
+		var name_btns: Array = []
+		for c in ui_slot_cards:
+			name_btns.append(c.name_btn)
+		CouchNav.wire_row_focus(name_btns, true)
+		for i in range(ui_slot_cards.size()):
 			var prev_i := (i + 3) % 4
 			var next_i := (i + 1) % 4
+			var n_btn := ui_slot_cards[i].name_btn
 			var t_btn := ui_lobby_slot_team_btns[i]
 			var c_btn := ui_lobby_slot_ctrl_btns[i]
+			n_btn.focus_neighbor_bottom = n_btn.get_path_to(t_btn)
 			t_btn.focus_neighbor_left = t_btn.get_path_to(ui_lobby_slot_team_btns[prev_i])
 			t_btn.focus_neighbor_right = t_btn.get_path_to(ui_lobby_slot_team_btns[next_i])
+			t_btn.focus_neighbor_top = t_btn.get_path_to(n_btn)
 			t_btn.focus_neighbor_bottom = t_btn.get_path_to(c_btn)
 			c_btn.focus_neighbor_left = c_btn.get_path_to(ui_lobby_slot_ctrl_btns[prev_i])
 			c_btn.focus_neighbor_right = c_btn.get_path_to(ui_lobby_slot_ctrl_btns[next_i])
 			c_btn.focus_neighbor_top = c_btn.get_path_to(t_btn)
 			if is_instance_valid(back_p):
-				t_btn.focus_neighbor_top = t_btn.get_path_to(back_p)
+				n_btn.focus_neighbor_top = n_btn.get_path_to(back_p)
 				c_btn.focus_neighbor_bottom = c_btn.get_path_to(back_p)
-		if is_instance_valid(back_p) and not ui_lobby_slot_ctrl_btns.is_empty():
+		if is_instance_valid(back_p) and not ui_slot_cards.is_empty():
 			back_p.focus_neighbor_top = back_p.get_path_to(ui_lobby_slot_ctrl_btns[0])
-			back_p.focus_neighbor_bottom = back_p.get_path_to(ui_lobby_slot_team_btns[0])
+			back_p.focus_neighbor_bottom = back_p.get_path_to(ui_slot_cards[0].name_btn)
+			shell._page_first_focus[CouchMenuShell.Page.PLAYERS] = ui_slot_cards[0].name_btn
 
 func _update_crazy_cage_summary() -> void:
 	if not (ui_lobby_panel is CouchMenuShell):
