@@ -623,6 +623,15 @@ func _build_corner_bumpers() -> void:
 		body.add_child(mesh_inst)
 		
 		add_child(body)
+		
+		# Blender-Flutlichtmast an den 4 Arenaecken aufstellen
+		if ResourceLoader.exists("res://assets/models/floodlight_tower.glb"):
+			var tower_scene: PackedScene = load("res://assets/models/floodlight_tower.glb")
+			if tower_scene:
+				var tower := tower_scene.instantiate()
+				tower.position = Vector3(cfg["pos"].x * 1.05, 0.0, cfg["pos"].z * 1.05)
+				tower.look_at_from_position(tower.position, Vector3(0.0, 0.0, 0.0), Vector3.UP)
+				add_child(tower)
 
 func _build_corner_floodlights() -> void:
 	corner_floodlights.clear()
@@ -2111,6 +2120,11 @@ func apply_theme(t: Dictionary, is_live_switch: bool = false) -> void:
 			var tex = load(tex_path)
 			floor_mat.albedo_texture = tex
 			floor_mat.uv1_scale = t.get("floor_uv_scale", Vector3(10.0, 6.0, 1.0))
+			var nrm_path = tex_path.replace(".png", "_normal.png")
+			if ResourceLoader.exists(nrm_path):
+				floor_mat.normal_enabled = true
+				floor_mat.normal_texture = load(nrm_path)
+				floor_mat.normal_scale = 1.2
 		else:
 			floor_mat.albedo_color = t.get("floor_color", Color(0.28, 0.32, 0.36))
 		floor_mat.roughness = float(t.get("floor_roughness", 0.75))

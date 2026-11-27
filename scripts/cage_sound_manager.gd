@@ -7,13 +7,13 @@ extends Node
 
 static var instance: CageSoundManager
 
-var stream_kick: AudioStreamWAV
+var stream_kick: AudioStream
 var stream_wall: AudioStreamWAV
-var stream_post: AudioStreamWAV
-var stream_whistle: AudioStreamWAV
-var stream_goal: AudioStreamWAV
+var stream_post: AudioStream
+var stream_whistle: AudioStream
+var stream_goal: AudioStream
 var stream_jump: AudioStreamWAV
-var stream_boost: AudioStreamWAV
+var stream_boost: AudioStream
 var stream_tackle: AudioStreamWAV
 var stream_final_whistle: AudioStreamWAV
 var stream_fence: AudioStreamWAV
@@ -302,6 +302,20 @@ func _synthesize_all_sounds() -> void:
 	stream_fence = _generate_fence_wav()
 	stream_powerup = _generate_powerup_wav()
 	stream_ui_click = _generate_ui_click_wav()
+	
+	# Externe CLI-pipeline-SFX (.ogg via DSP + SoX + FFmpeg) bevorzugen, falls vorhanden
+	var ogg_overrides := {
+		"res://audio/sfx/sfx_kick.ogg": "stream_kick",
+		"res://audio/sfx/sfx_post.ogg": "stream_post",
+		"res://audio/sfx/sfx_whistle.ogg": "stream_whistle",
+		"res://audio/sfx/sfx_goal.ogg": "stream_goal",
+		"res://audio/sfx/sfx_boost.ogg": "stream_boost",
+	}
+	for ogg_path in ogg_overrides.keys():
+		if ResourceLoader.exists(ogg_path):
+			var res_sfx = load(ogg_path)
+			if res_sfx is AudioStream:
+				set(ogg_overrides[ogg_path], res_sfx)
 	
 	# Juhani Junkala [Retro Game Music Pack] via OpenGameArt (CC0 1.0 Universal)
 	# 1. Menü-Theme: "Title Screen"
