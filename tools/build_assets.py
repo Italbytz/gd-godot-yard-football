@@ -9,6 +9,7 @@ CLI Asset Pipeline for gd-godot-crazy-cage-football:
 import math
 import os
 import shutil
+import struct
 import subprocess
 import wave
 from pathlib import Path
@@ -17,7 +18,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 TEX_DIR = ROOT / "assets" / "textures"
 SFX_DIR = ROOT / "audio" / "sfx"
+MUSIC_DIR = ROOT / "audio" / "music"
 SFX_DIR.mkdir(parents=True, exist_ok=True)
+MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _write_ppm(path: Path, rgb: np.ndarray) -> None:
@@ -146,13 +149,210 @@ def generate_blender_models() -> None:
         subprocess.run([blender_bin, "--background", "--python", str(script)], check=True, stdout=subprocess.DEVNULL)
 
 
+def _vlq(val: int) -> bytes:
+    out = [val & 0x7F]
+    val >>= 7
+    while val:
+        out.append((val & 0x7F) | 0x80)
+        val >>= 7
+    return bytes(reversed(out))
+
+
+def _render_midi_loop_to_ogg(name: str, bpm: int, bars_count: int, events: list, tpq: int = 480) -> None:
+    sf2_candidates = [
+        "/System/Library/Components/CoreAudio.component/Contents/Resources/gs_instruments.dls",
+        "/opt/homebrew/Cellar/fluid-synth/2.5.4/share/fluid-synth/sf2/VintageDreamsWaves-v2.sf2",
+    ]
+    sf2 = next((p for p in sf2_candidates if os.path.exists(p)), None)
+    if not (shutil.which("fluidsynth") and shutil.which("ffmpeg") and sf2):
+        return
+
+    events.sort(key=lambda e: e[0])
+    trk_data = bytearray()
+    last_t = 0
+    for t, msg in events:
+        trk_data.extend(_vlq(t - last_t))
+        trk_data.extend(msg)
+        last_t = t
+    trk_data.extend(_vlq(0) + b"\xFF\x2F\x00")
+
+    header = b"MThd" + struct.pack(">IHHH", 6, 0, 1, tpq)
+    track = b"MTrk" + struct.pack(">I", len(trk_data)) + bytes(trk_data)
+
+    tmp_mid = MUSIC_DIR / f"_tmp_{name}.mid"
+    tmp_wav = MUSIC_DIR / f"_tmp_{name}.wav"
+    out_ogg = MUSIC_DIR / f"{name}.ogg"
+    tmp_mid.write_bytes(header + track)
+
+    subprocess.run(
+        ["fluidsynth", "-ni", "-R", "1", "-C", "1", "-g", "1.0", "-F", str(tmp_wav), "-r", "44100", sf2, str(tmp_mid)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+    # Read WAV & slice exact 2nd loop [loop_frames : 2 * loop_frames]
+    data = tmp_wav.read_bytes()
+    pos, fmt_tag, channels, sr, bits, pcm_bytes = 12, 1, 2, 44100, 16, b""
+    while pos + 8 <= len(data):
+        cid = data[pos:pos + 4]
+        csz = struct.unpack("<I", data[pos + 4:pos + 8])[0]
+        chunk = data[pos + 8:pos + 8 + csz]
+        if cid == b"fmt ":
+            fmt_tag, channels, sr, _, _, bits = struct.unpack("<HHIIHH", chunk[:16])
+        elif cid == b"data":
+            pcm_bytes = chunk
+        pos += 8 + csz + (csz & 1)
+
+    raw = (np.frombuffer(pcm_bytes, dtype=np.int16).astype(np.float32) / 32767.0).reshape(-1, channels)
+    loop_frames = int(round(sr * bars_count * 4 * (60.0 / float(bpm))))
+    if len(raw) >= loop_frames * 2:
+        raw = raw[loop_frames:loop_frames * 2]
+    peak = float(np.max(np.abs(raw)))
+    if peak > 1e-4:
+        scaled = np.tanh((raw / peak) * 1.3) * 0.88
+        out_pcm = np.clip(scaled * 32767.0, -32767, 32767).astype(np.int16)
+        with wave.open(str(tmp_wav), "wb") as wf:
+            wf.setnchannels(channels)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(out_pcm.tobytes())
+
+    subprocess.run(
+        ["ffmpeg", "-y", "-i", str(tmp_wav), "-ac", "2", "-c:a", "vorbis", "-strict", "-2", "-b:a", "192k", str(out_ogg)],
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    tmp_mid.unlink(missing_ok=True)
+    tmp_wav.unlink(missing_ok=True)
+    print("  -> Music:", out_ogg.name)
+
+
+def _add_note(events: list, ch: int, pitch: int, vel: int, start_tick: int, dur_tick: int) -> None:
+    events.append((start_tick, bytes([0x90 | ch, pitch, vel])))
+    events.append((start_tick + dur_tick, bytes([0x80 | ch, pitch, 0])))
+
+
+def generate_arena_soundtracks() -> None:
+    tpq = 480
+    bar_len = tpq * 4
+    s16 = tpq // 4
+
+    # 1. Menu Groove (105 BPM, 4 bars: Laid-back Locker Room Funk)
+    ev_menu = [(0, b"\xFF\x51\x03" + struct.pack(">I", int(60_000_000 / 105))[1:]),
+               (0, bytes([0xC0, 4])), (0, bytes([0xC1, 33])), (0, bytes([0xC2, 89])),
+               (0, bytes([0xB0, 91, 80])), (0, bytes([0xB2, 91, 95])), (0, bytes([0xB9, 91, 45]))]
+    menu_chords = [(45, [57, 60, 64, 67]), (41, [53, 57, 60, 64]), (38, [50, 53, 57, 60]), (40, [52, 56, 59, 64])]
+    for lp in range(2):
+        off = lp * 4 * bar_len
+        for bi, (root, chd) in enumerate(menu_chords):
+            t0 = off + bi * bar_len
+            for p in chd:
+                _add_note(ev_menu, 2, p, 58, t0, bar_len - 20)
+            for s in [0, 3, 6, 10, 12, 14]:
+                _add_note(ev_menu, 1, root + (12 if s in (6, 14) else 0), 102, t0 + s * s16, s16 * 2)
+            for s in [0, 6, 10]:
+                for p in chd:
+                    _add_note(ev_menu, 0, p + 12, 82, t0 + s * s16, s16 * 2)
+            for s in range(16):
+                if s in (0, 6, 10):
+                    _add_note(ev_menu, 9, 36, 112, t0 + s * s16, s16)
+                if s in (4, 12):
+                    _add_note(ev_menu, 9, 38, 105, t0 + s * s16, s16)
+                _add_note(ev_menu, 9, 42, 70 if s % 2 == 0 else 48, t0 + s * s16, s16 // 2)
+    _render_midi_loop_to_ogg("music_menu_custom", 105, 4, ev_menu, tpq)
+
+    # 2. Industrial Cage (128 BPM, 8 bars: Big-Beat Stadium Electro-Rock)
+    ev_ind = [(0, b"\xFF\x51\x03" + struct.pack(">I", int(60_000_000 / 128))[1:]),
+              (0, bytes([0xC0, 62])), (0, bytes([0xC1, 30])), (0, bytes([0xC2, 81])),
+              (0, bytes([0xB0, 91, 85])), (0, bytes([0xB2, 91, 75])), (0, bytes([0xB9, 91, 60]))]
+    ind_bars = [40, 40, 43, 45, 40, 40, 47, 45]  # E-G-A power riff
+    for lp in range(2):
+        off = lp * 8 * bar_len
+        for bi, root in enumerate(ind_bars):
+            t0 = off + bi * bar_len
+            for s in range(16):
+                st = t0 + s * s16
+                if s % 2 == 0:
+                    p = root + (12 if s in (6, 14) else 0)
+                    _add_note(ev_ind, 1, p, 112 if s % 4 == 0 else 88, st, s16)
+                if s % 4 == 0:
+                    _add_note(ev_ind, 9, 36, 120, st, s16 * 2)
+                if s in (4, 12):
+                    _add_note(ev_ind, 9, 38, 118, st, s16 * 2)
+                _add_note(ev_ind, 9, 46 if s % 4 == 2 else 42, 85, st, s16 // 2)
+            # Stadium Brass Stabs on beat 1 and 2.5
+            for s in [0, 6, 12]:
+                for iv in [0, 7, 12]:
+                    _add_note(ev_ind, 0, root + 12 + iv, 102, t0 + s * s16, s16 * 2)
+            if bi % 4 == 0:
+                _add_note(ev_ind, 9, 49, 110, t0, tpq * 2)
+            # Lead riff
+            for s, note in [(0, root + 24), (3, root + 27), (6, root + 31), (10, root + 29), (12, root + 27)]:
+                _add_note(ev_ind, 2, note, 100, t0 + s * s16, s16 * 3 - 20)
+    _render_midi_loop_to_ogg("music_industrial", 128, 8, ev_ind, tpq)
+
+    # 3. Sunny Rooftop (118 BPM, 8 bars: Street-Funk / Samba Groove)
+    ev_sun = [(0, b"\xFF\x51\x03" + struct.pack(">I", int(60_000_000 / 118))[1:]),
+              (0, bytes([0xC0, 12])), (0, bytes([0xC1, 36])), (0, bytes([0xC2, 61])),
+              (0, bytes([0xB0, 91, 75])), (0, bytes([0xB2, 91, 80])), (0, bytes([0xB9, 91, 50]))]
+    sun_bars = [(48, [60, 64, 67, 71]), (45, [57, 60, 64, 67]), (41, [53, 57, 60, 64]), (43, [55, 59, 62, 67])] * 2
+    for lp in range(2):
+        off = lp * 8 * bar_len
+        for bi, (root, chd) in enumerate(sun_bars):
+            t0 = off + bi * bar_len
+            for s in [0, 3, 6, 8, 11, 14]:
+                _add_note(ev_sun, 1, root + (12 if s in (6, 14) else 0), 108, t0 + s * s16, s16 * 2)
+            for s in [0, 3, 6, 10, 12]:
+                p = chd[s % len(chd)] + 12
+                _add_note(ev_sun, 0, p, 98, t0 + s * s16, s16 * 2)
+            for s in [0, 6, 12]:
+                for p in chd:
+                    _add_note(ev_sun, 2, p, 78, t0 + s * s16, s16 * 2)
+            for s in range(16):
+                st = t0 + s * s16
+                if s in (0, 6, 8, 14):
+                    _add_note(ev_sun, 9, 36, 115, st, s16)
+                if s in (4, 12):
+                    _add_note(ev_sun, 9, 38, 108, st, s16)
+                _add_note(ev_sun, 9, 70, 72, st, s16 // 2)  # Maracas
+                if s % 4 == 0:
+                    _add_note(ev_sun, 9, 56, 88, st, s16)  # Cowbell
+                if s % 4 in (1, 3):
+                    _add_note(ev_sun, 9, 63 if s % 4 == 1 else 64, 85, st, s16)  # Congas
+    _render_midi_loop_to_ogg("music_sunny_rooftop", 118, 8, ev_sun, tpq)
+
+    # 4. Cyber Neon (126 BPM, 8 bars: Synthwave / Outrun)
+    ev_cyb = [(0, b"\xFF\x51\x03" + struct.pack(">I", int(60_000_000 / 126))[1:]),
+              (0, bytes([0xC0, 81])), (0, bytes([0xC1, 38])), (0, bytes([0xC2, 89])), (0, bytes([0xC3, 90])),
+              (0, bytes([0xB0, 91, 95])), (0, bytes([0xB2, 91, 110])), (0, bytes([0xB3, 91, 85])), (0, bytes([0xB9, 91, 55]))]
+    cyb_bars = [(45, [57, 60, 64, 67]), (41, [53, 57, 60, 64]), (36, [48, 52, 55, 59]), (43, [55, 59, 62, 67])] * 2
+    for lp in range(2):
+        off = lp * 8 * bar_len
+        for bi, (root, chd) in enumerate(cyb_bars):
+            t0 = off + bi * bar_len
+            for p in chd:
+                _add_note(ev_cyb, 2, p, 68, t0, bar_len - 20)
+            for s in range(16):
+                st = t0 + s * s16
+                _add_note(ev_cyb, 1, root + (12 if s % 4 == 2 else 0), 108 if s % 4 == 0 else 82, st, s16 - 15)
+                _add_note(ev_cyb, 3, chd[s % len(chd)] + 12, 72 if s % 2 == 0 else 56, st, s16 - 10)
+                if s % 4 == 0:
+                    _add_note(ev_cyb, 9, 36, 118, st, s16 * 2)
+                if s in (4, 12):
+                    _add_note(ev_cyb, 9, 38, 114, st, s16 * 2)
+                _add_note(ev_cyb, 9, 46 if s % 4 == 2 else 42, 76, st, s16 // 2)
+            for s, p, d in [(0, chd[0] + 12, 3), (3, chd[1] + 12, 3), (6, chd[2] + 12, 6), (12, chd[3] + 12, 4)]:
+                _add_note(ev_cyb, 0, p, 110, t0 + s * s16, d * s16 - 20)
+    _render_midi_loop_to_ogg("music_cyber_neon", 126, 8, ev_cyb, tpq)
+
+
 def main() -> None:
-    print("[1/3] Generating floor normal maps via ImageMagick + numpy...")
+    print("[1/4] Generating floor normal maps via ImageMagick + numpy...")
     generate_floor_normal_maps()
-    print("[2/3] Generating stadium SFX via DSP + SoX + FFmpeg...")
+    print("[2/4] Generating stadium SFX via DSP + SoX + FFmpeg...")
     generate_stadium_sfx()
-    print("[3/3] Generating 3D floodlight_tower.glb via Blender headless...")
+    print("[3/4] Generating 3D floodlight_tower.glb via Blender headless...")
     generate_blender_models()
+    print("[4/4] Generating 4 custom arena soundtracks via FluidSynth + FFmpeg...")
+    generate_arena_soundtracks()
     print("Crazy Cage Football asset pipeline complete!")
 
 

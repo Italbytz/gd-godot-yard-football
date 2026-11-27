@@ -2113,6 +2113,8 @@ func apply_theme(t: Dictionary, is_live_switch: bool = false) -> void:
 			fix_mat.emission_energy_multiplier = 2.0 + fl_energy
 
 	# 3. Floor
+	if sound_manager:
+		sound_manager.set_arena_theme(str(t.get("id", "industrial")))
 	if floor_inst:
 		var floor_mat = StandardMaterial3D.new()
 		var tex_path = str(t.get("floor_texture", ""))

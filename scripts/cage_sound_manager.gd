@@ -22,6 +22,8 @@ var stream_ui_click: AudioStreamWAV
 var stream_menu_bgm: AudioStream
 var stream_match_bgm: AudioStream
 var stream_bgm: AudioStream
+var theme_bgm_map: Dictionary = {}
+var current_theme_id: String = "industrial"
 
 var master_volume: float = 1.0
 var bgm_volume: float = 0.8
@@ -99,6 +101,15 @@ func play_bgm() -> void:
 func stop_bgm() -> void:
 	if _bgm_player and _bgm_player.is_inside_tree() and _bgm_player.playing:
 		_bgm_player.stop()
+
+func set_arena_theme(theme_id: String) -> void:
+	current_theme_id = theme_id
+	if theme_bgm_map.has(theme_id):
+		var was_playing_match := _bgm_player and _bgm_player.is_inside_tree() and _bgm_player.playing and _bgm_player.stream != stream_menu_bgm
+		stream_match_bgm = theme_bgm_map[theme_id]
+		stream_bgm = stream_match_bgm
+		if was_playing_match:
+			play_match_bgm()
 
 func toggle_bgm() -> bool:
 	bgm_enabled = not bgm_enabled
@@ -317,9 +328,9 @@ func _synthesize_all_sounds() -> void:
 			if res_sfx is AudioStream:
 				set(ogg_overrides[ogg_path], res_sfx)
 	
-	# Juhani Junkala [Retro Game Music Pack] via OpenGameArt (CC0 1.0 Universal)
-	# 1. Menü-Theme: "Title Screen"
-	var menu_path = "res://audio/music_menu.ogg"
+	# Custom Arena Soundtracks (FluidSynth + FFmpeg Vorbis) bevorzugen, CC0-Tracks als Fallback
+	var custom_menu_path = "res://audio/music/music_menu_custom.ogg"
+	var menu_path = custom_menu_path if ResourceLoader.exists(custom_menu_path) else "res://audio/music_menu.ogg"
 	if ResourceLoader.exists(menu_path):
 		var res_menu = load(menu_path)
 		if res_menu is AudioStream:
@@ -327,12 +338,26 @@ func _synthesize_all_sounds() -> void:
 	if not stream_menu_bgm:
 		stream_menu_bgm = _generate_bgm_wav()
 		
-	# 2. Match-Theme: "Level 1" (Action)
-	var match_path = "res://audio/music_action_level1.ogg"
-	if ResourceLoader.exists(match_path):
-		var res_match = load(match_path)
-		if res_match is AudioStream:
-			stream_match_bgm = res_match
+	var theme_tracks := {
+		"industrial": "res://audio/music/music_industrial.ogg",
+		"sunny_rooftop": "res://audio/music/music_sunny_rooftop.ogg",
+		"cyber_neon": "res://audio/music/music_cyber_neon.ogg",
+	}
+	for tid in theme_tracks.keys():
+		var t_path: String = theme_tracks[tid]
+		if ResourceLoader.exists(t_path):
+			var res_t = load(t_path)
+			if res_t is AudioStream:
+				theme_bgm_map[tid] = res_t
+				
+	if theme_bgm_map.has(current_theme_id):
+		stream_match_bgm = theme_bgm_map[current_theme_id]
+	else:
+		var match_path = "res://audio/music_action_level1.ogg"
+		if ResourceLoader.exists(match_path):
+			var res_match = load(match_path)
+			if res_match is AudioStream:
+				stream_match_bgm = res_match
 	if not stream_match_bgm:
 		stream_match_bgm = _generate_bgm_wav()
 
