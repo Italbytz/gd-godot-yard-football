@@ -17,6 +17,8 @@ const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
 const CouchPlayerCard = preload("res://addons/couch_ui/couch_player_card.gd")
 const CouchMenuShell = preload("res://addons/couch_ui/couch_menu_shell.gd")
 const CouchDefaults = preload("res://addons/couch_ui/couch_defaults.gd")
+const CouchLeaderboard = preload("res://addons/couch_ui/couch_leaderboard.gd")
+const CouchNameModal = preload("res://addons/couch_ui/couch_name_modal.gd")
 
 var theme_manager: CageThemeManager
 var match_stats: CageMatchStats
@@ -81,6 +83,11 @@ var ui_lobby_powerup_btn: Button
 var ui_lobby_focus_btn: Button
 var ui_lobby_mode_btn: Button
 var ui_lobby_start_btn: Button
+var player_names: Array[String] = ["P1", "P2", "P3", "P4"]
+var ui_slot_cards: Array[CouchPlayerCard] = []
+var couch_lb: CouchLeaderboard
+var ui_name_modal: CouchNameModal
+var ui_lb_label: Label
 var ui_lobby_gp_hint_lbl: Label
 
 # Pause & Options Menu
@@ -815,16 +822,24 @@ func _build_ui() -> void:
 	shell.players_box.add_child(cards_row)
 
 	var slot_colors := [Color(0.95, 0.25, 0.25), Color(0.25, 0.6, 1.0), Color(1.0, 0.55, 0.2), Color(0.25, 0.85, 0.95)]
+	couch_lb = CouchLeaderboard.new("crazy_cage")
+	ui_slot_cards.clear()
 	for i in range(4):
 		var card := CouchPlayerCard.new(i, slot_colors[i], true)
-		card.custom_minimum_size = Vector2(205, 310)
+		card.custom_minimum_size = Vector2(205, 320)
 		card.team_toggled.connect(toggle_player_team)
 		card.control_cycled.connect(cycle_player_slot)
+		card.name_clicked.connect(func(idx: int) -> void:
+			if ui_name_modal:
+				ui_name_modal.open(idx, player_names[idx], couch_lb.data.get("recent_names", []))
+		)
 		cards_row.add_child(card)
 		var slot_fmt = tr("SLOT_TITLE")
 		if not ("%d" in slot_fmt):
 			slot_fmt = "SLOT %d"
 		card.set_title(slot_fmt % (i + 1), slot_colors[i])
+		card.set_player_name(player_names[i])
+		ui_slot_cards.append(card)
 		ui_card_slot_titles.append(card.title_label)
 		ui_lobby_slot_team_btns.append(card.team_btn)
 		ui_slot_labels.append(card.status_label)
@@ -883,6 +898,33 @@ func _build_ui() -> void:
 	ui_lobby_gp_hint_lbl = Label.new()
 	ui_lobby_gp_hint_lbl.visible = false
 	ui_lobby_panel.add_child(ui_lobby_gp_hint_lbl)
+
+	# Subpage: BESTENLISTE
+	shell.enable_extra_page("🏆 BESTENLISTE")
+	ui_lb_label = Label.new()
+	ui_lb_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ui_lb_label.add_theme_font_size_override("font_size", 16)
+	ui_lb_label.text = couch_lb.format_table("Tore")
+	shell.extra_box.add_child(ui_lb_label)
+	var lb_reset_btn := Button.new()
+	lb_reset_btn.text = "Bestenliste zurücksetzen"
+	lb_reset_btn.custom_minimum_size = Vector2(280, 40)
+	lb_reset_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lb_reset_btn.pressed.connect(func() -> void:
+		couch_lb.reset_all()
+		ui_lb_label.text = couch_lb.format_table("Tore")
+	)
+	shell.extra_box.add_child(lb_reset_btn)
+	shell.wire_subpage_focus(CouchMenuShell.Page.EXTRA, [lb_reset_btn])
+
+	ui_name_modal = CouchNameModal.new()
+	ui_name_modal.name_confirmed.connect(func(idx: int, new_name: String) -> void:
+		player_names[idx] = new_name
+		if idx < ui_slot_cards.size():
+			ui_slot_cards[idx].set_player_name(new_name)
+		couch_lb.add_recent_name(new_name)
+	)
+	canvas.add_child(ui_name_modal)
 
 	_update_lobby_ui()
 	_update_crazy_cage_summary()
@@ -1584,6 +1626,19 @@ func show_match_stats() -> void:
 		ui_banner_label.visible = false
 	
 	var w = state_manager.get_winner()
+	if couch_lb:
+		var active_h: Array[String] = []
+		var winners_h: Array[String] = []
+		for i in range(players.size()):
+			var p := players[i]
+			if p.control_type != CagePlayer.ControlType.OFF and p.control_type != CagePlayer.ControlType.AI_BOT:
+				active_h.append(player_names[i])
+				if w != 0 and p.team_id == w:
+					winners_h.append(player_names[i])
+		var is_cup := state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH and state_manager.is_cup_over()
+		couch_lb.record_match(active_h, winners_h, is_cup)
+		if ui_lb_label:
+			ui_lb_label.text = couch_lb.format_table("Tore")
 	if ui_stats_winner_lbl:
 		if w == 1:
 			ui_stats_winner_lbl.text = "🏆 " + tr("WIN_RED") + " 🏆"
