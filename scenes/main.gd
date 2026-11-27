@@ -12,6 +12,7 @@ const CagePowerUp = preload("res://scripts/power_up.gd")
 const CageThemeManager = preload("res://scripts/cage_theme_manager.gd")
 const CageMatchStats = preload("res://scripts/match_stats.gd")
 const CageTouchOverlay = preload("res://scripts/cage_touch_overlay.gd")
+const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
 
 var theme_manager: CageThemeManager
 var match_stats: CageMatchStats
@@ -1872,6 +1873,10 @@ func _update_score_label() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
+			JOY_BUTTON_A:
+				if is_game_paused or state_manager.current_state == CageStateManager.MatchState.LOBBY or (ui_stats_container and ui_stats_container.visible):
+					if CouchNav.activate_focused(get_viewport()):
+						return
 			JOY_BUTTON_START:
 				if ui_stats_container and ui_stats_container.visible:
 					if sound_manager:
