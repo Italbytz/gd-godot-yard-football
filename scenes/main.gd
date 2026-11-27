@@ -14,6 +14,9 @@ const CageMatchStats = preload("res://scripts/match_stats.gd")
 const CageTouchOverlay = preload("res://scripts/cage_touch_overlay.gd")
 const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
 const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
+const CouchPlayerCard = preload("res://addons/couch_ui/couch_player_card.gd")
+const CouchMenuShell = preload("res://addons/couch_ui/couch_menu_shell.gd")
+const CouchDefaults = preload("res://addons/couch_ui/couch_defaults.gd")
 
 var theme_manager: CageThemeManager
 var match_stats: CageMatchStats
@@ -137,6 +140,9 @@ func _ready() -> void:
 	_build_ui()
 	
 	state_manager.enter_lobby()
+	if ui_lobby_panel is CouchMenuShell:
+		(ui_lobby_panel as CouchMenuShell).show_page(CouchMenuShell.Page.MAIN)
+	_update_crazy_cage_summary()
 	if sound_manager:
 		sound_manager.play_menu_bgm()
 	if is_instance_valid(ui_lobby_start_btn) and ui_lobby_start_btn.is_inside_tree():
@@ -268,12 +274,21 @@ func _build_scene() -> void:
 	ball.post_hit.connect(_on_ball_post_hit)
 	add_child(ball)
 	
-	# 6. Spieler 1 bis 4 (2v2 Team Setup)
+	# 6. Spieler 1 bis 4 (2v2 Team Setup mit smarten Gamepad-Auto-Defaults)
+	var slot_defaults := CouchDefaults.detect_slot_modes(4)
+	var p_ctrls: Array[CagePlayer.ControlType] = []
+	for i in range(4):
+		if slot_defaults[i]["kind"] == "gamepad":
+			p_ctrls.append((CagePlayer.ControlType.GAMEPAD_0 + slot_defaults[i]["device"]) as CagePlayer.ControlType)
+		elif slot_defaults[i]["kind"] == "keyboard":
+			p_ctrls.append(CagePlayer.ControlType.HUMAN_KB1)
+		else:
+			p_ctrls.append(CagePlayer.ControlType.AI_BOT)
 	var p_configs = [
-		{"id": 1, "team": 1, "name": "Player1_Red", "color": Color(0.95, 0.2, 0.2), "pos": Vector3(-6.0, CageConfig.PLAYER_RADIUS, -2.2), "ctrl": CagePlayer.ControlType.HUMAN_KB1},
-		{"id": 2, "team": 2, "name": "Player2_Blue", "color": Color(0.2, 0.55, 0.95), "pos": Vector3(6.0, CageConfig.PLAYER_RADIUS, 2.2), "ctrl": CagePlayer.ControlType.AI_BOT},
-		{"id": 3, "team": 1, "name": "Player3_Red", "color": Color(1.0, 0.5, 0.15), "pos": Vector3(-6.0, CageConfig.PLAYER_RADIUS, 2.2), "ctrl": CagePlayer.ControlType.AI_BOT},
-		{"id": 4, "team": 2, "name": "Player4_Blue", "color": Color(0.2, 0.85, 0.95), "pos": Vector3(6.0, CageConfig.PLAYER_RADIUS, -2.2), "ctrl": CagePlayer.ControlType.AI_BOT}
+		{"id": 1, "team": 1, "name": "Player1_Red", "color": Color(0.95, 0.2, 0.2), "pos": Vector3(-6.0, CageConfig.PLAYER_RADIUS, -2.2), "ctrl": p_ctrls[0]},
+		{"id": 2, "team": 2, "name": "Player2_Blue", "color": Color(0.2, 0.55, 0.95), "pos": Vector3(6.0, CageConfig.PLAYER_RADIUS, 2.2), "ctrl": p_ctrls[1]},
+		{"id": 3, "team": 1, "name": "Player3_Red", "color": Color(1.0, 0.5, 0.15), "pos": Vector3(-6.0, CageConfig.PLAYER_RADIUS, 2.2), "ctrl": p_ctrls[2]},
+		{"id": 4, "team": 2, "name": "Player4_Blue", "color": Color(0.2, 0.85, 0.95), "pos": Vector3(6.0, CageConfig.PLAYER_RADIUS, -2.2), "ctrl": p_ctrls[3]}
 	]
 	
 	players.clear()
@@ -772,189 +787,105 @@ func _build_ui() -> void:
 	ui_hud_pause_btn.visible = false
 	ui_hud_container.add_child(ui_hud_pause_btn)
 	
-	# --- Pre-Match Lobby Panel ---
-	ui_lobby_panel = Control.new()
-	ui_lobby_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	
-	var bg_overlay = ColorRect.new()
-	bg_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg_overlay.color = Color(0.06, 0.09, 0.14, 0.90)
-	ui_lobby_panel.add_child(bg_overlay)
-	
-	ui_title_label = Label.new()
-	ui_title_label.text = tr("LOBBY_TITLE")
-	ui_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_title_label.position = Vector2(240, 35)
-	ui_title_label.size = Vector2(800, 55)
-	ui_title_label.add_theme_font_size_override("font_size", 40)
-	ui_lobby_panel.add_child(ui_title_label)
-	
-	ui_subtitle_label = Label.new()
-	ui_subtitle_label.text = tr("LOBBY_SUBTITLE")
-	ui_subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_subtitle_label.position = Vector2(240, 95)
-	ui_subtitle_label.size = Vector2(800, 30)
-	ui_subtitle_label.add_theme_font_size_override("font_size", 20)
-	ui_subtitle_label.add_theme_color_override("font_color", Color(0.7, 0.85, 0.95))
-	ui_lobby_panel.add_child(ui_subtitle_label)
-	
+	# --- Pre-Match Hauptmenü (ClanBomber-Stil via CouchMenuShell) ---
+	var shell := CouchMenuShell.new(tr("LOBBY_TITLE"), tr("LOBBY_SUBTITLE"))
+	shell.start_requested.connect(start_match_from_lobby)
+	shell.master_volume_changed.connect(func(v: float) -> void:
+		AudioServer.set_bus_volume_db(0, -80.0 if v <= 0.001 else linear_to_db(v))
+	)
+	shell.touch_toggled.connect(func() -> void:
+		if touch_overlay:
+			touch_overlay.toggle_touch_overlay()
+	)
+	ui_lobby_panel = shell
+	ui_title_label = shell._title_lbl
+	ui_subtitle_label = shell._subtitle_lbl
+
 	ui_slot_labels.clear()
 	ui_team_labels.clear()
 	ui_card_slot_titles.clear()
 	ui_key_hint_labels.clear()
 	ui_lobby_slot_ctrl_btns.clear()
 	ui_lobby_slot_team_btns.clear()
-	
-	var col_width = 265
-	var start_x = 72
-	var spacing = 25
+
+	var cards_row := HBoxContainer.new()
+	cards_row.add_theme_constant_override("separation", 14)
+	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shell.players_box.add_child(cards_row)
+
+	var slot_colors := [Color(0.95, 0.25, 0.25), Color(0.25, 0.6, 1.0), Color(1.0, 0.55, 0.2), Color(0.25, 0.85, 0.95)]
 	for i in range(4):
-		var card = Panel.new()
-		card.name = "SlotCard%d" % i
-		card.position = Vector2(start_x + i * (col_width + spacing), 104)
-		card.size = Vector2(col_width, 360)
-		var c_sb = StyleBoxFlat.new()
-		c_sb.bg_color = Color(0.08, 0.12, 0.20, 0.94)
-		c_sb.border_width_left = 2
-		c_sb.border_width_top = 2
-		c_sb.border_width_right = 2
-		c_sb.border_width_bottom = 2
-		c_sb.border_color = Color(0.2, 0.45, 0.7, 0.7)
-		c_sb.corner_radius_top_left = 10
-		c_sb.corner_radius_top_right = 10
-		c_sb.corner_radius_bottom_left = 10
-		c_sb.corner_radius_bottom_right = 10
-		card.add_theme_stylebox_override("panel", c_sb)
-		ui_lobby_panel.add_child(card)
-		
-		var p_title = Label.new()
+		var card := CouchPlayerCard.new(i, slot_colors[i], true)
+		card.custom_minimum_size = Vector2(205, 310)
+		card.team_toggled.connect(toggle_player_team)
+		card.control_cycled.connect(cycle_player_slot)
+		cards_row.add_child(card)
 		var slot_fmt = tr("SLOT_TITLE")
 		if not ("%d" in slot_fmt):
 			slot_fmt = "SLOT %d"
-		p_title.text = slot_fmt % (i + 1)
-		p_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		p_title.position = Vector2(10, 12)
-		p_title.size = Vector2(col_width - 20, 26)
-		p_title.add_theme_font_size_override("font_size", 20)
-		card.add_child(p_title)
-		ui_card_slot_titles.append(p_title)
-		
-		var team_btn = _create_styled_button("TEAM ROT", 16, Color(0.25, 0.14, 0.14, 0.95))
-		team_btn.name = "SlotTeamBtn%d" % i
-		team_btn.position = Vector2(12, 44)
-		team_btn.size = Vector2(col_width - 24, 38)
-		team_btn.pressed.connect(func():
-			toggle_player_team(i)
-		)
-		card.add_child(team_btn)
-		ui_lobby_slot_team_btns.append(team_btn)
-		
-		var team_lbl = Label.new()
+		card.set_title(slot_fmt % (i + 1), slot_colors[i])
+		ui_card_slot_titles.append(card.title_label)
+		ui_lobby_slot_team_btns.append(card.team_btn)
+		ui_slot_labels.append(card.status_label)
+		ui_lobby_slot_ctrl_btns.append(card.ctrl_btn)
+		var team_lbl := Label.new()
 		team_lbl.visible = false
 		card.add_child(team_lbl)
 		ui_team_labels.append(team_lbl)
-		
-		var slot_lbl = Label.new()
-		slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		slot_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		slot_lbl.position = Vector2(12, 88)
-		slot_lbl.size = Vector2(col_width - 24, 150)
-		slot_lbl.add_theme_font_size_override("font_size", 18)
-		slot_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-		card.add_child(slot_lbl)
-		ui_slot_labels.append(slot_lbl)
-		
-		var ctrl_btn = _create_styled_button("MODUS", 15, Color(0.14, 0.22, 0.34, 0.95))
-		ctrl_btn.name = "SlotCtrlBtn%d" % i
-		ctrl_btn.position = Vector2(12, 244)
-		ctrl_btn.size = Vector2(col_width - 24, 38)
-		ctrl_btn.pressed.connect(func():
-			cycle_player_slot(i)
-		)
-		card.add_child(ctrl_btn)
-		ui_lobby_slot_ctrl_btns.append(ctrl_btn)
-		
-		var key_hint = Label.new()
-		var team_keys = ["Q", "W", "E", "R"]
-		var hint_fmt = tr("KEY_HINT")
-		if not ("%d" in hint_fmt and "%s" in hint_fmt):
-			hint_fmt = "Taste [%d]: Modus\nTaste [%s]: Team wechseln"
-		key_hint.text = hint_fmt % [i + 1, team_keys[i]]
-		key_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		key_hint.position = Vector2(10, 288)
-		key_hint.size = Vector2(col_width - 20, 64)
-		key_hint.add_theme_font_size_override("font_size", 13)
-		key_hint.add_theme_color_override("font_color", Color(0.70, 0.75, 0.85))
-		key_hint.visible = false
-		card.add_child(key_hint)
-		ui_key_hint_labels.append(key_hint)
-	
+
 	ui_theme_toggle_label = Label.new()
 	ui_theme_toggle_label.visible = false
 	ui_lobby_panel.add_child(ui_theme_toggle_label)
-	
+
 	ui_powerup_toggle_label = Label.new()
 	ui_powerup_toggle_label.visible = false
 	ui_lobby_panel.add_child(ui_powerup_toggle_label)
-	
+
+	# Subpage: ARENA
 	ui_lobby_theme_btn = _create_styled_button("ARENA", 16, Color(0.15, 0.20, 0.28, 0.95))
 	ui_lobby_theme_btn.name = "LobbyThemeBtn"
-	ui_lobby_theme_btn.position = Vector2(72, 478)
-	ui_lobby_theme_btn.size = Vector2(360, 44)
-	ui_lobby_theme_btn.pressed.connect(func():
-		cycle_arena_theme()
-	)
-	ui_lobby_panel.add_child(ui_lobby_theme_btn)
-	
-	ui_lobby_powerup_btn = _create_styled_button("POWER-UPS", 16, Color(0.15, 0.20, 0.28, 0.95))
-	ui_lobby_powerup_btn.name = "LobbyPowerupBtn"
-	ui_lobby_powerup_btn.position = Vector2(460, 478)
-	ui_lobby_powerup_btn.size = Vector2(360, 44)
-	ui_lobby_powerup_btn.pressed.connect(func():
-		toggle_powerups()
-	)
-	ui_lobby_panel.add_child(ui_lobby_powerup_btn)
-	
+	ui_lobby_theme_btn.custom_minimum_size = Vector2(380, 48)
+	ui_lobby_theme_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ui_lobby_theme_btn.pressed.connect(func(): cycle_arena_theme())
+	shell.arena_box.add_child(ui_lobby_theme_btn)
+
 	ui_lobby_focus_btn = _create_styled_button("KAMERA", 16, Color(0.15, 0.20, 0.28, 0.95))
 	ui_lobby_focus_btn.name = "LobbyFocusBtn"
-	ui_lobby_focus_btn.position = Vector2(848, 478)
-	ui_lobby_focus_btn.size = Vector2(360, 44)
-	ui_lobby_focus_btn.pressed.connect(func():
-		cycle_gameplay_focus()
-	)
-	ui_lobby_panel.add_child(ui_lobby_focus_btn)
-	
+	ui_lobby_focus_btn.custom_minimum_size = Vector2(380, 48)
+	ui_lobby_focus_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ui_lobby_focus_btn.pressed.connect(func(): cycle_gameplay_focus())
+	shell.arena_box.add_child(ui_lobby_focus_btn)
+	shell.wire_subpage_focus(CouchMenuShell.Page.ARENA, [ui_lobby_theme_btn, ui_lobby_focus_btn])
+
+	# Subpage: MATCH & REGELN
 	ui_lobby_mode_btn = _create_styled_button(state_manager.get_mode_name() if state_manager else "EINZELMATCH", 16, Color(0.18, 0.22, 0.34, 0.95))
 	ui_lobby_mode_btn.name = "LobbyModeBtn"
-	ui_lobby_mode_btn.position = Vector2(240, 538)
-	ui_lobby_mode_btn.size = Vector2(260, 54)
+	ui_lobby_mode_btn.custom_minimum_size = Vector2(380, 48)
+	ui_lobby_mode_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ui_lobby_mode_btn.pressed.connect(func():
 		if state_manager:
 			state_manager.cycle_match_mode()
 			ui_lobby_mode_btn.text = state_manager.get_mode_name()
+			_update_crazy_cage_summary()
 	)
-	ui_lobby_panel.add_child(ui_lobby_mode_btn)
+	shell.match_box.add_child(ui_lobby_mode_btn)
 
-	ui_lobby_start_btn = _create_styled_button(tr("LOBBY_START_BTN"), 20, Color(0.12, 0.40, 0.22, 0.95))
-	ui_lobby_start_btn.name = "LobbyStartBtn"
-	ui_lobby_start_btn.position = Vector2(520, 538)
-	ui_lobby_start_btn.size = Vector2(520, 54)
-	ui_lobby_start_btn.pressed.connect(func():
-		start_match_from_lobby()
-	)
-	ui_lobby_panel.add_child(ui_lobby_start_btn)
-	
+	ui_lobby_powerup_btn = _create_styled_button("POWER-UPS", 16, Color(0.15, 0.20, 0.28, 0.95))
+	ui_lobby_powerup_btn.name = "LobbyPowerupBtn"
+	ui_lobby_powerup_btn.custom_minimum_size = Vector2(380, 48)
+	ui_lobby_powerup_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ui_lobby_powerup_btn.pressed.connect(func(): toggle_powerups())
+	shell.match_box.add_child(ui_lobby_powerup_btn)
+	shell.wire_subpage_focus(CouchMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_powerup_btn])
+
+	ui_lobby_start_btn = shell._start_btn
 	ui_lobby_gp_hint_lbl = Label.new()
-	ui_lobby_gp_hint_lbl.text = tr("LOBBY_HINT_GAMEPAD")
-	ui_lobby_gp_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_lobby_gp_hint_lbl.position = Vector2(100, 604)
-	ui_lobby_gp_hint_lbl.size = Vector2(1080, 28)
-	ui_lobby_gp_hint_lbl.add_theme_font_size_override("font_size", 14)
-	ui_lobby_gp_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.85, 0.95, 0.85))
+	ui_lobby_gp_hint_lbl.visible = false
 	ui_lobby_panel.add_child(ui_lobby_gp_hint_lbl)
-	
+
 	_update_lobby_ui()
-	ui_lobby_panel.theme = CouchTheme.build()
+	_update_crazy_cage_summary()
 	canvas.add_child(ui_lobby_panel)
 	add_child(canvas)
 	_build_pause_menu(canvas)
@@ -1486,67 +1417,39 @@ func _setup_focus_routing() -> void:
 		ui_stats_lobby_btn.focus_neighbor_left = NodePath("../RematchBtn")
 		ui_stats_lobby_btn.focus_neighbor_right = NodePath("../RematchBtn")
 
-	# Lobby / Main Menu Focus Routing
-	if is_instance_valid(ui_lobby_start_btn):
-		ui_lobby_start_btn.name = "LobbyStartBtn"
-	if is_instance_valid(ui_lobby_theme_btn):
-		ui_lobby_theme_btn.name = "LobbyThemeBtn"
-	if is_instance_valid(ui_lobby_powerup_btn):
-		ui_lobby_powerup_btn.name = "LobbyPowerupBtn"
-	if is_instance_valid(ui_lobby_focus_btn):
-		ui_lobby_focus_btn.name = "LobbyFocusBtn"
-		
-	for i in range(ui_lobby_slot_team_btns.size()):
-		ui_lobby_slot_team_btns[i].name = "SlotTeamBtn%d" % i
-	for i in range(ui_lobby_slot_ctrl_btns.size()):
-		ui_lobby_slot_ctrl_btns[i].name = "SlotCtrlBtn%d" % i
-		
-	if is_instance_valid(ui_lobby_start_btn) and is_instance_valid(ui_lobby_powerup_btn) and ui_lobby_slot_team_btns.size() >= 4 and ui_lobby_slot_ctrl_btns.size() >= 4:
-		if is_instance_valid(ui_lobby_mode_btn):
-			ui_lobby_mode_btn.focus_neighbor_top = NodePath("../LobbyThemeBtn")
-			ui_lobby_mode_btn.focus_neighbor_bottom = NodePath("../SlotCard0/SlotTeamBtn0")
-			ui_lobby_mode_btn.focus_neighbor_left = NodePath("../LobbyStartBtn")
-			ui_lobby_mode_btn.focus_neighbor_right = NodePath("../LobbyStartBtn")
-		ui_lobby_start_btn.focus_neighbor_top = NodePath("../LobbyPowerupBtn")
-		ui_lobby_start_btn.focus_neighbor_bottom = NodePath("../SlotCard2/SlotTeamBtn2")
-		ui_lobby_start_btn.focus_neighbor_left = NodePath("../LobbyModeBtn") if is_instance_valid(ui_lobby_mode_btn) else NodePath("../LobbyThemeBtn")
-		ui_lobby_start_btn.focus_neighbor_right = NodePath("../LobbyModeBtn") if is_instance_valid(ui_lobby_mode_btn) else NodePath("../LobbyFocusBtn")
-		
-		ui_lobby_theme_btn.focus_neighbor_top = NodePath("../SlotCard0/SlotCtrlBtn0")
-		ui_lobby_theme_btn.focus_neighbor_bottom = NodePath("../LobbyStartBtn")
-		ui_lobby_theme_btn.focus_neighbor_right = NodePath("../LobbyPowerupBtn")
-		ui_lobby_theme_btn.focus_neighbor_left = NodePath("../LobbyFocusBtn")
-		
-		ui_lobby_powerup_btn.focus_neighbor_top = NodePath("../SlotCard1/SlotCtrlBtn1")
-		ui_lobby_powerup_btn.focus_neighbor_bottom = NodePath("../LobbyStartBtn")
-		ui_lobby_powerup_btn.focus_neighbor_left = NodePath("../LobbyThemeBtn")
-		ui_lobby_powerup_btn.focus_neighbor_right = NodePath("../LobbyFocusBtn")
-		
-		ui_lobby_focus_btn.focus_neighbor_top = NodePath("../SlotCard3/SlotCtrlBtn3")
-		ui_lobby_focus_btn.focus_neighbor_bottom = NodePath("../LobbyStartBtn")
-		ui_lobby_focus_btn.focus_neighbor_left = NodePath("../LobbyPowerupBtn")
-		ui_lobby_focus_btn.focus_neighbor_right = NodePath("../LobbyThemeBtn")
-		
-		for i in range(4):
-			var prev_i = (i + 3) % 4
-			var next_i = (i + 1) % 4
-			var t_btn = ui_lobby_slot_team_btns[i]
-			var c_btn = ui_lobby_slot_ctrl_btns[i]
-			
-			t_btn.focus_neighbor_top = NodePath("../../LobbyStartBtn")
-			t_btn.focus_neighbor_bottom = NodePath("../SlotCtrlBtn%d" % i)
-			t_btn.focus_neighbor_left = NodePath("../../SlotCard%d/SlotTeamBtn%d" % [prev_i, prev_i])
-			t_btn.focus_neighbor_right = NodePath("../../SlotCard%d/SlotTeamBtn%d" % [next_i, next_i])
-			
-			c_btn.focus_neighbor_top = NodePath("../SlotTeamBtn%d" % i)
-			c_btn.focus_neighbor_left = NodePath("../../SlotCard%d/SlotCtrlBtn%d" % [prev_i, prev_i])
-			c_btn.focus_neighbor_right = NodePath("../../SlotCard%d/SlotCtrlBtn%d" % [next_i, next_i])
-			if i == 0:
-				c_btn.focus_neighbor_bottom = NodePath("../../LobbyThemeBtn")
-			elif i == 3:
-				c_btn.focus_neighbor_bottom = NodePath("../../LobbyFocusBtn")
-			else:
-				c_btn.focus_neighbor_bottom = NodePath("../../LobbyPowerupBtn")
+	if ui_lobby_panel is CouchMenuShell:
+		var shell := ui_lobby_panel as CouchMenuShell
+		var back_p := shell.get_back_button(CouchMenuShell.Page.PLAYERS)
+		for i in range(ui_lobby_slot_team_btns.size()):
+			var prev_i := (i + 3) % 4
+			var next_i := (i + 1) % 4
+			var t_btn := ui_lobby_slot_team_btns[i]
+			var c_btn := ui_lobby_slot_ctrl_btns[i]
+			t_btn.focus_neighbor_left = t_btn.get_path_to(ui_lobby_slot_team_btns[prev_i])
+			t_btn.focus_neighbor_right = t_btn.get_path_to(ui_lobby_slot_team_btns[next_i])
+			t_btn.focus_neighbor_bottom = t_btn.get_path_to(c_btn)
+			c_btn.focus_neighbor_left = c_btn.get_path_to(ui_lobby_slot_ctrl_btns[prev_i])
+			c_btn.focus_neighbor_right = c_btn.get_path_to(ui_lobby_slot_ctrl_btns[next_i])
+			c_btn.focus_neighbor_top = c_btn.get_path_to(t_btn)
+			if is_instance_valid(back_p):
+				t_btn.focus_neighbor_top = t_btn.get_path_to(back_p)
+				c_btn.focus_neighbor_bottom = c_btn.get_path_to(back_p)
+		if is_instance_valid(back_p) and not ui_lobby_slot_ctrl_btns.is_empty():
+			back_p.focus_neighbor_top = back_p.get_path_to(ui_lobby_slot_ctrl_btns[0])
+			back_p.focus_neighbor_bottom = back_p.get_path_to(ui_lobby_slot_team_btns[0])
+
+func _update_crazy_cage_summary() -> void:
+	if not (ui_lobby_panel is CouchMenuShell):
+		return
+	var humans := 0
+	var bots := 0
+	for p in players:
+		if p.control_type == CagePlayer.ControlType.AI_BOT:
+			bots += 1
+		elif p.control_type != CagePlayer.ControlType.OFF:
+			humans += 1
+	var mode_txt := state_manager.get_mode_name() if state_manager else "EINZELMATCH"
+	(ui_lobby_panel as CouchMenuShell).set_summary("%d Mensch(en) + %d KI-Bot(s)   •   2v2   •   %s" % [humans, bots, mode_txt])
 
 func _update_volume_labels() -> void:
 	if ui_master_lbl and ui_master_slider:
@@ -2393,6 +2296,9 @@ func return_to_lobby() -> void:
 	if ball:
 		ball.freeze = true
 	state_manager.enter_lobby()
+	if ui_lobby_panel is CouchMenuShell:
+		(ui_lobby_panel as CouchMenuShell).show_page(CouchMenuShell.Page.MAIN)
+	_update_crazy_cage_summary()
 	if sound_manager:
 		sound_manager.play_menu_bgm()
 	ui_lobby_panel.visible = true
