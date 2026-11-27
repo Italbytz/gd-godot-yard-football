@@ -16,6 +16,12 @@ enum MatchState {
 	MATCH_OVER
 }
 
+enum MatchMode {
+	SINGLE_MATCH,
+	BEST_OF_3,
+	BEST_OF_5
+}
+
 signal state_changed(new_state: MatchState)
 signal score_updated(team_id: int, new_score: int)
 signal timer_updated(time_remaining: float)
@@ -23,12 +29,61 @@ signal goal_celebrated(scoring_team: int)
 signal match_finished(winning_team: int)
 
 var current_state: MatchState = MatchState.LOBBY
+var current_match_mode: MatchMode = MatchMode.SINGLE_MATCH
+var series_wins: Dictionary = {1: 0, 2: 0}
+var current_round_number: int = 1
 var time_remaining: float = CageConfig.MATCH_DURATION_SECONDS
 var celebration_timer: float = 0.0
 var warmup_timer: float = 3.0
 var scores: Dictionary = {1: 0, 2: 0} # Team 1 = Rot (links), Team 2 = Blau (rechts)
 
 var last_scoring_team: int = 0
+
+func cycle_match_mode() -> void:
+	current_match_mode = ((int(current_match_mode) + 1) % 3) as MatchMode
+
+func get_mode_name() -> String:
+	match current_match_mode:
+		MatchMode.BEST_OF_3:
+			return "CUP: BEST OF 3"
+		MatchMode.BEST_OF_5:
+			return "CUP: BEST OF 5"
+		_:
+			return "EINZELMATCH"
+
+func get_wins_needed() -> int:
+	match current_match_mode:
+		MatchMode.BEST_OF_3:
+			return 2
+		MatchMode.BEST_OF_5:
+			return 3
+		_:
+			return 1
+
+func start_series(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+	series_wins = {1: 0, 2: 0}
+	current_round_number = 1
+	start_match(duration)
+
+func start_next_cup_match(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+	current_round_number += 1
+	start_match(duration)
+
+func is_cup_over() -> bool:
+	if current_match_mode == MatchMode.SINGLE_MATCH:
+		return true
+	var needed := get_wins_needed()
+	return series_wins[1] >= needed or series_wins[2] >= needed
+
+func get_cup_winner() -> int:
+	if current_match_mode == MatchMode.SINGLE_MATCH:
+		return get_winner()
+	var needed := get_wins_needed()
+	if series_wins[1] >= needed:
+		return 1
+	if series_wins[2] >= needed:
+		return 2
+	return 0
 
 func enter_lobby() -> void:
 	scores = {1: 0, 2: 0}
@@ -106,9 +161,12 @@ func trigger_goal(scoring_team: int) -> void:
 	goal_celebrated.emit(scoring_team)
 
 func _handle_timer_expiry() -> void:
+	var w := get_winner()
+	if current_match_mode != MatchMode.SINGLE_MATCH and w != 0:
+		series_wins[w] += 1
 	current_state = MatchState.MATCH_OVER
 	state_changed.emit(current_state)
-	match_finished.emit(get_winner())
+	match_finished.emit(w)
 
 func get_winner() -> int:
 	if scores[1] > scores[2]:

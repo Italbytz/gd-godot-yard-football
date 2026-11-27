@@ -75,6 +75,7 @@ var ui_lobby_slot_team_btns: Array[Button] = []
 var ui_lobby_theme_btn: Button
 var ui_lobby_powerup_btn: Button
 var ui_lobby_focus_btn: Button
+var ui_lobby_mode_btn: Button
 var ui_lobby_start_btn: Button
 var ui_lobby_gp_hint_lbl: Label
 
@@ -922,10 +923,21 @@ func _build_ui() -> void:
 	)
 	ui_lobby_panel.add_child(ui_lobby_focus_btn)
 	
+	ui_lobby_mode_btn = _create_styled_button(state_manager.get_mode_name() if state_manager else "EINZELMATCH", 16, Color(0.18, 0.22, 0.34, 0.95))
+	ui_lobby_mode_btn.name = "LobbyModeBtn"
+	ui_lobby_mode_btn.position = Vector2(240, 538)
+	ui_lobby_mode_btn.size = Vector2(260, 54)
+	ui_lobby_mode_btn.pressed.connect(func():
+		if state_manager:
+			state_manager.cycle_match_mode()
+			ui_lobby_mode_btn.text = state_manager.get_mode_name()
+	)
+	ui_lobby_panel.add_child(ui_lobby_mode_btn)
+
 	ui_lobby_start_btn = _create_styled_button(tr("LOBBY_START_BTN"), 20, Color(0.12, 0.40, 0.22, 0.95))
 	ui_lobby_start_btn.name = "LobbyStartBtn"
-	ui_lobby_start_btn.position = Vector2(240, 538)
-	ui_lobby_start_btn.size = Vector2(800, 54)
+	ui_lobby_start_btn.position = Vector2(520, 538)
+	ui_lobby_start_btn.size = Vector2(520, 54)
 	ui_lobby_start_btn.pressed.connect(func():
 		start_match_from_lobby()
 	)
@@ -1365,7 +1377,15 @@ func _build_stats_menu(canvas: CanvasLayer) -> void:
 		if sound_manager:
 			sound_manager.play_ui_click()
 		ui_stats_container.visible = false
-		restart_game()
+		if state_manager and state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH and not state_manager.is_cup_over():
+			state_manager.start_next_cup_match(CageConfig.MATCH_DURATION_SECONDS)
+			if camera:
+				camera.target_nodes = [ball] + players
+		else:
+			if state_manager:
+				state_manager.start_series(CageConfig.MATCH_DURATION_SECONDS)
+			if camera:
+				camera.target_nodes = [ball] + players
 	)
 	panel.add_child(ui_stats_rematch_btn)
 	
@@ -1480,10 +1500,15 @@ func _setup_focus_routing() -> void:
 		ui_lobby_slot_ctrl_btns[i].name = "SlotCtrlBtn%d" % i
 		
 	if is_instance_valid(ui_lobby_start_btn) and is_instance_valid(ui_lobby_powerup_btn) and ui_lobby_slot_team_btns.size() >= 4 and ui_lobby_slot_ctrl_btns.size() >= 4:
+		if is_instance_valid(ui_lobby_mode_btn):
+			ui_lobby_mode_btn.focus_neighbor_top = NodePath("../LobbyThemeBtn")
+			ui_lobby_mode_btn.focus_neighbor_bottom = NodePath("../SlotCard0/SlotTeamBtn0")
+			ui_lobby_mode_btn.focus_neighbor_left = NodePath("../LobbyStartBtn")
+			ui_lobby_mode_btn.focus_neighbor_right = NodePath("../LobbyStartBtn")
 		ui_lobby_start_btn.focus_neighbor_top = NodePath("../LobbyPowerupBtn")
-		ui_lobby_start_btn.focus_neighbor_bottom = NodePath("../SlotCard0/SlotTeamBtn0")
-		ui_lobby_start_btn.focus_neighbor_left = NodePath("../LobbyThemeBtn")
-		ui_lobby_start_btn.focus_neighbor_right = NodePath("../LobbyFocusBtn")
+		ui_lobby_start_btn.focus_neighbor_bottom = NodePath("../SlotCard2/SlotTeamBtn2")
+		ui_lobby_start_btn.focus_neighbor_left = NodePath("../LobbyModeBtn") if is_instance_valid(ui_lobby_mode_btn) else NodePath("../LobbyThemeBtn")
+		ui_lobby_start_btn.focus_neighbor_right = NodePath("../LobbyModeBtn") if is_instance_valid(ui_lobby_mode_btn) else NodePath("../LobbyFocusBtn")
 		
 		ui_lobby_theme_btn.focus_neighbor_top = NodePath("../SlotCard0/SlotCtrlBtn0")
 		ui_lobby_theme_btn.focus_neighbor_bottom = NodePath("../LobbyStartBtn")
@@ -1666,7 +1691,10 @@ func show_match_stats() -> void:
 			ui_stats_winner_lbl.add_theme_color_override("font_color", Color(0.95, 0.85, 0.35))
 	
 	if ui_stats_score_lbl:
-		ui_stats_score_lbl.text = "RED  %d : %d  BLUE" % [state_manager.scores[1], state_manager.scores[2]]
+		var cup_info := ""
+		if state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH:
+			cup_info = "   |   CUP %d : %d" % [state_manager.series_wins[1], state_manager.series_wins[2]]
+		ui_stats_score_lbl.text = "RED  %d : %d  BLUE%s" % [state_manager.scores[1], state_manager.scores[2], cup_info]
 		ui_stats_score_lbl.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	
 	if match_stats and not ui_stats_row_labels.is_empty():
@@ -1694,7 +1722,10 @@ func show_match_stats() -> void:
 			info["title"].text = tr(info["tr_key"])
 	
 	if ui_stats_rematch_btn:
-		ui_stats_rematch_btn.text = tr("BTN_REMATCH")
+		if state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH and not state_manager.is_cup_over():
+			ui_stats_rematch_btn.text = "▶ NÄCHSTES CUP-SPIEL"
+		else:
+			ui_stats_rematch_btn.text = tr("BTN_REMATCH")
 	if ui_stats_lobby_btn:
 		ui_stats_lobby_btn.text = tr("BTN_LOBBY")
 	if ui_stats_title_lbl:
@@ -2334,7 +2365,7 @@ func start_match_from_lobby() -> void:
 	_power_up_spawn_timer = 0.0
 	clear_power_ups()
 	reset_positions()
-	state_manager.start_match()
+	state_manager.start_series()
 	if sound_manager:
 		sound_manager.play_match_bgm()
 	
