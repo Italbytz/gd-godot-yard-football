@@ -13,6 +13,7 @@ const CageThemeManager = preload("res://scripts/cage_theme_manager.gd")
 const CageMatchStats = preload("res://scripts/match_stats.gd")
 const CageTouchOverlay = preload("res://scripts/cage_touch_overlay.gd")
 const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
+const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
 
 var theme_manager: CageThemeManager
 var match_stats: CageMatchStats
@@ -884,7 +885,7 @@ func _build_ui() -> void:
 		key_hint.size = Vector2(col_width - 20, 64)
 		key_hint.add_theme_font_size_override("font_size", 13)
 		key_hint.add_theme_color_override("font_color", Color(0.70, 0.75, 0.85))
-		key_hint.visible = !_is_touch_or_mobile()
+		key_hint.visible = false
 		card.add_child(key_hint)
 		ui_key_hint_labels.append(key_hint)
 	
@@ -953,6 +954,7 @@ func _build_ui() -> void:
 	ui_lobby_panel.add_child(ui_lobby_gp_hint_lbl)
 	
 	_update_lobby_ui()
+	ui_lobby_panel.theme = CouchTheme.build()
 	canvas.add_child(ui_lobby_panel)
 	add_child(canvas)
 	_build_pause_menu(canvas)
