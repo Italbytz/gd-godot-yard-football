@@ -12,13 +12,13 @@ const CagePowerUp = preload("res://scripts/power_up.gd")
 const CageThemeManager = preload("res://scripts/cage_theme_manager.gd")
 const CageMatchStats = preload("res://scripts/match_stats.gd")
 const CageTouchOverlay = preload("res://scripts/cage_touch_overlay.gd")
-const CouchNav = preload("res://addons/couch_ui/couch_nav.gd")
-const CouchTheme = preload("res://addons/couch_ui/couch_theme.gd")
-const CouchPlayerCard = preload("res://addons/couch_ui/couch_player_card.gd")
-const CouchMenuShell = preload("res://addons/couch_ui/couch_menu_shell.gd")
-const CouchDefaults = preload("res://addons/couch_ui/couch_defaults.gd")
-const CouchLeaderboard = preload("res://addons/couch_ui/couch_leaderboard.gd")
-const CouchNameModal = preload("res://addons/couch_ui/couch_name_modal.gd")
+const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
+const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
+const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
+const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
+const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
+const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
+const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
 
 var theme_manager: CageThemeManager
 var match_stats: CageMatchStats
@@ -84,9 +84,9 @@ var ui_lobby_focus_btn: Button
 var ui_lobby_mode_btn: Button
 var ui_lobby_start_btn: Button
 var player_names: Array[String] = ["P1", "P2", "P3", "P4"]
-var ui_slot_cards: Array[CouchPlayerCard] = []
-var couch_lb: CouchLeaderboard
-var ui_name_modal: CouchNameModal
+var ui_slot_cards: Array[ArcadePlayerCard] = []
+var couch_lb: ArcadeLeaderboard
+var ui_name_modal: ArcadeNameModal
 var ui_lb_label: Label
 var ui_lobby_gp_hint_lbl: Label
 
@@ -147,8 +147,8 @@ func _ready() -> void:
 	_build_ui()
 	
 	state_manager.enter_lobby()
-	if ui_lobby_panel is CouchMenuShell:
-		(ui_lobby_panel as CouchMenuShell).show_page(CouchMenuShell.Page.MAIN)
+	if ui_lobby_panel is ArcadeMenuShell:
+		(ui_lobby_panel as ArcadeMenuShell).show_page(ArcadeMenuShell.Page.MAIN)
 	_update_crazy_cage_summary()
 	if sound_manager:
 		sound_manager.play_menu_bgm()
@@ -282,7 +282,7 @@ func _build_scene() -> void:
 	add_child(ball)
 	
 	# 6. Spieler 1 bis 4 (2v2 Team Setup mit smarten Gamepad-Auto-Defaults)
-	var slot_defaults := CouchDefaults.detect_slot_modes(4)
+	var slot_defaults := ArcadeDefaults.detect_slot_modes(4)
 	var p_ctrls: Array[CagePlayer.ControlType] = []
 	for i in range(4):
 		if slot_defaults[i]["kind"] == "gamepad":
@@ -794,8 +794,8 @@ func _build_ui() -> void:
 	ui_hud_pause_btn.visible = false
 	ui_hud_container.add_child(ui_hud_pause_btn)
 	
-	# --- Pre-Match Hauptmenü (ClanBomber-Stil via CouchMenuShell) ---
-	var shell := CouchMenuShell.new(tr("LOBBY_TITLE"), tr("LOBBY_SUBTITLE"))
+	# --- Pre-Match Hauptmenü (ClanBomber-Stil via ArcadeMenuShell) ---
+	var shell := ArcadeMenuShell.new(tr("LOBBY_TITLE"), tr("LOBBY_SUBTITLE"))
 	shell.start_requested.connect(start_match_from_lobby)
 	shell.master_volume_changed.connect(func(v: float) -> void:
 		AudioServer.set_bus_volume_db(0, -80.0 if v <= 0.001 else linear_to_db(v))
@@ -822,10 +822,10 @@ func _build_ui() -> void:
 	shell.players_box.add_child(cards_row)
 
 	var slot_colors := [Color(0.95, 0.25, 0.25), Color(0.25, 0.6, 1.0), Color(1.0, 0.55, 0.2), Color(0.25, 0.85, 0.95)]
-	couch_lb = CouchLeaderboard.new("crazy_cage")
+	couch_lb = ArcadeLeaderboard.new("crazy_cage")
 	ui_slot_cards.clear()
 	for i in range(4):
-		var card := CouchPlayerCard.new(i, slot_colors[i], true)
+		var card := ArcadePlayerCard.new(i, slot_colors[i], true)
 		card.custom_minimum_size = Vector2(205, 320)
 		card.team_toggled.connect(toggle_player_team)
 		card.control_cycled.connect(cycle_player_slot)
@@ -871,7 +871,7 @@ func _build_ui() -> void:
 	ui_lobby_focus_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ui_lobby_focus_btn.pressed.connect(func(): cycle_gameplay_focus())
 	shell.arena_box.add_child(ui_lobby_focus_btn)
-	shell.wire_subpage_focus(CouchMenuShell.Page.ARENA, [ui_lobby_theme_btn, ui_lobby_focus_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.ARENA, [ui_lobby_theme_btn, ui_lobby_focus_btn])
 
 	# Subpage: MATCH & REGELN
 	ui_lobby_mode_btn = _create_styled_button(state_manager.get_mode_name() if state_manager else "EINZELMATCH", 16, Color(0.18, 0.22, 0.34, 0.95))
@@ -892,7 +892,7 @@ func _build_ui() -> void:
 	ui_lobby_powerup_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ui_lobby_powerup_btn.pressed.connect(func(): toggle_powerups())
 	shell.match_box.add_child(ui_lobby_powerup_btn)
-	shell.wire_subpage_focus(CouchMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_powerup_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_powerup_btn])
 
 	ui_lobby_start_btn = shell._start_btn
 	ui_lobby_gp_hint_lbl = Label.new()
@@ -915,9 +915,9 @@ func _build_ui() -> void:
 		ui_lb_label.text = couch_lb.format_table("Tore")
 	)
 	shell.extra_box.add_child(lb_reset_btn)
-	shell.wire_subpage_focus(CouchMenuShell.Page.EXTRA, [lb_reset_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [lb_reset_btn])
 
-	ui_name_modal = CouchNameModal.new()
+	ui_name_modal = ArcadeNameModal.new()
 	ui_name_modal.name_confirmed.connect(func(idx: int, new_name: String) -> void:
 		player_names[idx] = new_name
 		if idx < ui_slot_cards.size():
@@ -1459,13 +1459,13 @@ func _setup_focus_routing() -> void:
 		ui_stats_lobby_btn.focus_neighbor_left = NodePath("../RematchBtn")
 		ui_stats_lobby_btn.focus_neighbor_right = NodePath("../RematchBtn")
 
-	if ui_lobby_panel is CouchMenuShell:
-		var shell := ui_lobby_panel as CouchMenuShell
-		var back_p := shell.get_back_button(CouchMenuShell.Page.PLAYERS)
+	if ui_lobby_panel is ArcadeMenuShell:
+		var shell := ui_lobby_panel as ArcadeMenuShell
+		var back_p := shell.get_back_button(ArcadeMenuShell.Page.PLAYERS)
 		var name_btns: Array = []
 		for c in ui_slot_cards:
 			name_btns.append(c.name_btn)
-		CouchNav.wire_row_focus(name_btns, true)
+		ArcadeNav.wire_row_focus(name_btns, true)
 		for i in range(ui_slot_cards.size()):
 			var prev_i := (i + 3) % 4
 			var next_i := (i + 1) % 4
@@ -1486,10 +1486,10 @@ func _setup_focus_routing() -> void:
 		if is_instance_valid(back_p) and not ui_slot_cards.is_empty():
 			back_p.focus_neighbor_top = back_p.get_path_to(ui_lobby_slot_ctrl_btns[0])
 			back_p.focus_neighbor_bottom = back_p.get_path_to(ui_slot_cards[0].name_btn)
-			shell._page_first_focus[CouchMenuShell.Page.PLAYERS] = ui_slot_cards[0].name_btn
+			shell._page_first_focus[ArcadeMenuShell.Page.PLAYERS] = ui_slot_cards[0].name_btn
 
 func _update_crazy_cage_summary() -> void:
-	if not (ui_lobby_panel is CouchMenuShell):
+	if not (ui_lobby_panel is ArcadeMenuShell):
 		return
 	var humans := 0
 	var bots := 0
@@ -1499,7 +1499,7 @@ func _update_crazy_cage_summary() -> void:
 		elif p.control_type != CagePlayer.ControlType.OFF:
 			humans += 1
 	var mode_txt := state_manager.get_mode_name() if state_manager else "EINZELMATCH"
-	(ui_lobby_panel as CouchMenuShell).set_summary("%d Mensch(en) + %d KI-Bot(s)   •   2v2   •   %s" % [humans, bots, mode_txt])
+	(ui_lobby_panel as ArcadeMenuShell).set_summary("%d Mensch(en) + %d KI-Bot(s)   •   2v2   •   %s" % [humans, bots, mode_txt])
 
 func _update_volume_labels() -> void:
 	if ui_master_lbl and ui_master_slider:
@@ -1874,7 +1874,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		match event.button_index:
 			JOY_BUTTON_A:
 				if is_game_paused or state_manager.current_state == CageStateManager.MatchState.LOBBY or (ui_stats_container and ui_stats_container.visible):
-					if CouchNav.activate_focused(get_viewport()):
+					if ArcadeNav.activate_focused(get_viewport()):
 						return
 			JOY_BUTTON_START:
 				if ui_stats_container and ui_stats_container.visible:
@@ -2359,8 +2359,8 @@ func return_to_lobby() -> void:
 	if ball:
 		ball.freeze = true
 	state_manager.enter_lobby()
-	if ui_lobby_panel is CouchMenuShell:
-		(ui_lobby_panel as CouchMenuShell).show_page(CouchMenuShell.Page.MAIN)
+	if ui_lobby_panel is ArcadeMenuShell:
+		(ui_lobby_panel as ArcadeMenuShell).show_page(ArcadeMenuShell.Page.MAIN)
 	_update_crazy_cage_summary()
 	if sound_manager:
 		sound_manager.play_menu_bgm()
