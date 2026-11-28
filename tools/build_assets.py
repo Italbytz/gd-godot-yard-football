@@ -11,7 +11,7 @@ import os
 import shutil
 import struct
 import subprocess
-import wave
+import sys
 from pathlib import Path
 import numpy as np
 
@@ -22,83 +22,23 @@ MUSIC_DIR = ROOT / "audio" / "music"
 SFX_DIR.mkdir(parents=True, exist_ok=True)
 MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 
+_PKG_ROOT = ROOT.parents[4] / "packages" / "godot" / "godot_asset_pipeline"
+if _PKG_ROOT.is_dir() and str(_PKG_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PKG_ROOT))
 
-def _write_ppm(path: Path, rgb: np.ndarray) -> None:
-    h, w, _ = rgb.shape
-    header = f"P6\n{w} {h}\n255\n".encode("ascii")
-    path.write_bytes(header + np.clip(rgb, 0, 255).astype(np.uint8).tobytes())
+from godot_asset_pipeline import generate_normal_map, save_dsp_ogg
 
 
 def generate_floor_normal_maps() -> None:
-    if not shutil.which("magick"):
-        return
-    floors = ["pitch_turf.png", "rooftop_court_floor.png", "cyber_grid_floor.png"]
-    for name in floors:
+    for name in ["pitch_turf.png", "rooftop_court_floor.png", "cyber_grid_floor.png"]:
         src = TEX_DIR / name
-        if not src.exists():
-            continue
         out_png = TEX_DIR / name.replace(".png", "_normal.png")
-        tmp_pgm = TEX_DIR / f"_tmp_{name}.pgm"
-        tmp_ppm = TEX_DIR / f"_tmp_{name}_nrm.ppm"
-
-        # Convert to 512x512 grayscale heightmap
-        subprocess.run(["magick", str(src), "-resize", "512x512!", "-colorspace", "Gray", str(tmp_pgm)], check=True)
-        raw_bytes = tmp_pgm.read_bytes()
-        # Parse PGM P5 header
-        lines = []
-        idx = 0
-        while len(lines) < 3:
-            nl = raw_bytes.find(b"\n", idx)
-            line = raw_bytes[idx:nl].decode("ascii").strip()
-            idx = nl + 1
-            if line and not line.startswith("#"):
-                lines.append(line)
-        w, h = map(int, lines[1].split())
-        height = np.frombuffer(raw_bytes[idx:idx + w * h], dtype=np.uint8).reshape(h, w).astype(np.float32) / 255.0
-
-        dx = np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)
-        dy = np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)
-        strength = 3.2
-        nx, ny, nz = -dx * strength, -dy * strength, np.ones_like(height)
-        n_len = np.sqrt(nx * nx + ny * ny + nz * nz)
-        nrm_rgb = np.stack([
-            ((nx / n_len) * 0.5 + 0.5) * 255.0,
-            ((ny / n_len) * 0.5 + 0.5) * 255.0,
-            ((nz / n_len) * 0.5 + 0.5) * 255.0,
-        ], axis=-1)
-        _write_ppm(tmp_ppm, nrm_rgb)
-        subprocess.run(["magick", str(tmp_ppm), str(out_png)], check=True)
-        tmp_pgm.unlink(missing_ok=True)
-        tmp_ppm.unlink(missing_ok=True)
-        print("  -> Normal map:", out_png.name)
+        if generate_normal_map(src, out_png, strength=3.2, resize="512x512!"):
+            print("  -> Normal map:", out_png.name)
 
 
 def _save_dsp_ogg(name: str, samples: np.ndarray, sox_fx: list = None, sr: int = 44100) -> None:
-    tmp_wav = SFX_DIR / f"_tmp_{name}.wav"
-    tmp_sox = SFX_DIR / f"_tmp_{name}_sox.wav"
-    out_ogg = SFX_DIR / f"{name}.ogg"
-
-    pcm = np.clip(samples * 32767.0, -32767, 32767).astype(np.int16)
-    with wave.open(str(tmp_wav), "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(sr)
-        wf.writeframes(pcm.tobytes())
-
-    src_for_ffmpeg = tmp_wav
-    if shutil.which("sox") and sox_fx:
-        subprocess.run(["sox", str(tmp_wav), str(tmp_sox), *sox_fx], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        src_for_ffmpeg = tmp_sox
-
-    if shutil.which("ffmpeg"):
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", str(src_for_ffmpeg), "-ac", "2", "-c:a", "vorbis", "-strict", "-2", "-b:a", "192k", str(out_ogg)],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    tmp_wav.unlink(missing_ok=True)
-    tmp_sox.unlink(missing_ok=True)
+    save_dsp_ogg(SFX_DIR / f"{name}.ogg", samples, sox_fx, sr)
 
 
 def generate_stadium_sfx() -> None:
