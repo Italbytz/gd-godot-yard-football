@@ -78,6 +78,8 @@ Automatisierte Multiplattform-Builds werden per GitHub Actions (`.github/workflo
 - **Web (HTML5):** `CrazyCageFootball-Web.zip` (`index.html`)
 - **iOS / iPadOS:** Natives Xcode-Projekt via Export-Preset `iOS` (`builds/ios/CrazyCageFootball.xcodeproj`)
 
+Der macOS-Build ist nur ad-hoc signiert und nicht notarisiert; Gatekeeper kann heruntergeladene Builds blockieren.
+
 ---
 
 ## 🎮 Multi-Controller & iPad Tabletop Multiplayer (`MultiplayerInput`)

@@ -19,7 +19,7 @@ config/icon="res://assets/icon.png"
 
 [autoload]
 
-MultiplayerInput="*uid://b5lu12lk4qjos"
+MultiplayerInput="*res://addons/multiplayer_input/multiplayer_input_manager.gd"
 
 [display]
 

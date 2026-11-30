@@ -51,7 +51,7 @@ jobs:
 
       - name: Export macOS
         run: |
-          godot --headless --export-release "macOS" builds/macos/CrazyCageFootball.zip || test -f builds/macos/CrazyCageFootball.zip
+          godot --headless --export-release "macOS" builds/macos/CrazyCageFootball.zip
 
       - name: Export Web (HTML5)
         run: |
