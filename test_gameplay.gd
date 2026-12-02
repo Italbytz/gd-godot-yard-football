@@ -606,7 +606,16 @@ func _test_pause_and_options() -> bool:
 	main_scene.match_stats.record_post_hit(2)
 	main_scene.match_stats.record_jump(1)
 	main_scene.match_stats.record_speed(18.0)
+	main_scene.rankings = load("res://addons/arcade_ui/arcade_rankings.gd").new("test_cage_%d" % Time.get_ticks_usec())
+	main_scene._on_player_ball_hit(main_scene.players[0])
 	main_scene.show_match_stats()
+	main_scene.show_match_stats()
+	var ranking_entries: Array = main_scene.rankings.get_entries("wins", false)
+	if ranking_entries.size() != 1 or ranking_entries[0]["stats"]["team_goals"] != 1 or ranking_entries[0]["stats"]["shots"] != 1:
+		main_scene.rankings.reset_all()
+		push_error("Football rankings must record team goals and individual shots only once.")
+		return false
+	main_scene.rankings.reset_all()
 	
 	assert(main_scene.ui_stats_container.visible == true, "Stats modal should be visible")
 	assert(main_scene.ui_stats_rematch_btn != null, "Rematch button should exist")

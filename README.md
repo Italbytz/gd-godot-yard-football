@@ -1,5 +1,7 @@
 # Crazy Cage Football (Godot 4 3D)
 
+Die Arcade-Ansichten zeigen einzelne Matchergebnisse und eine ewige Rangliste nach Siegen mit Schüssen, Tackles und Sprüngen menschlicher Spieler. **Teamtore** zählen die Tore des jeweiligen Teams, nicht persönliche Tore. Beide Listen beginnen neu; alte Daten bleiben erhalten.
+
 > **Genre:** 3D Physics Cage Soccer / Micro-Sports  
 > **Target Engine:** Godot Engine 4.x (Forward+ / Mobile Renderer, 3D Physics)  
 > **Inspired by:** *Zıppır: Kafes Futbolu* (Çağrı Aksay, Bilkent University, ~2001/2002)  

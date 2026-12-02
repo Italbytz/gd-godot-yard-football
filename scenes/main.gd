@@ -18,6 +18,7 @@ const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
 const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
+const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
 const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
 
 var theme_manager: CageThemeManager
@@ -86,6 +87,10 @@ var ui_lobby_start_btn: Button
 var player_names: Array[String] = ["P1", "P2", "P3", "P4"]
 var ui_slot_cards: Array[ArcadePlayerCard] = []
 var couch_lb: ArcadeLeaderboard
+var rankings: ArcadeRankings
+var rankings_eternal := false
+var ranking_recorded := false
+var player_match_stats := {}
 var ui_name_modal: ArcadeNameModal
 var ui_lb_label: Label
 var ui_lobby_gp_hint_lbl: Label
@@ -824,6 +829,7 @@ func _build_ui() -> void:
 
 	var slot_colors := [Color(0.95, 0.25, 0.25), Color(0.25, 0.6, 1.0), Color(1.0, 0.55, 0.2), Color(0.25, 0.85, 0.95)]
 	couch_lb = ArcadeLeaderboard.new("crazy_cage")
+	rankings = ArcadeRankings.new("crazy_cage")
 	ui_slot_cards.clear()
 	for i in range(4):
 		var card := ArcadePlayerCard.new(i, slot_colors[i], true)
@@ -912,17 +918,27 @@ func _build_ui() -> void:
 	lb_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lb_box.add_theme_constant_override("separation", 6)
 	lb_scroll.add_child(lb_box)
-	couch_lb.populate_view(lb_box, "Tore")
+	_populate_rankings(lb_box)
+	var lb_toggle := Button.new()
+	lb_toggle.text = "ANSICHT: HIGHSCORES"
+	lb_toggle.custom_minimum_size = Vector2(280, 40)
+	lb_toggle.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lb_toggle.pressed.connect(func() -> void:
+		rankings_eternal = not rankings_eternal
+		lb_toggle.text = "ANSICHT: EWIG" if rankings_eternal else "ANSICHT: HIGHSCORES"
+		_populate_rankings(lb_box)
+	)
+	shell.extra_box.add_child(lb_toggle)
 	var lb_reset_btn := Button.new()
 	lb_reset_btn.text = "Bestenliste zurücksetzen"
 	lb_reset_btn.custom_minimum_size = Vector2(280, 40)
 	lb_reset_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lb_reset_btn.pressed.connect(func() -> void:
-		couch_lb.reset_all()
-		couch_lb.populate_view(lb_box, "Tore")
+		rankings.reset_all()
+		_populate_rankings(lb_box)
 	)
 	shell.extra_box.add_child(lb_reset_btn)
-	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [lb_reset_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [lb_toggle, lb_reset_btn])
 
 	ui_name_modal = ArcadeNameModal.new()
 	ui_name_modal.name_confirmed.connect(func(idx: int, new_name: String) -> void:
@@ -1627,6 +1643,9 @@ func toggle_pause() -> void:
 	if touch_overlay:
 		touch_overlay.set_gameplay_active(!is_game_paused)
 
+func _populate_rankings(box: VBoxContainer) -> void:
+	rankings.populate_view(box, "wins", {"wins": "SIEGE", "team_goals": "TEAMTORE", "shots": "SCHÜSSE", "tackles": "TACKLES", "jumps": "SPRÜNGE"}, rankings_eternal, -1, "team_goals")
+
 func show_match_stats() -> void:
 	if not ui_stats_container:
 		return
@@ -1641,20 +1660,18 @@ func show_match_stats() -> void:
 		ui_banner_label.visible = false
 	
 	var w = state_manager.get_winner()
-	if couch_lb:
-		var active_h: Array[String] = []
-		var winners_h: Array[String] = []
+	if rankings and not ranking_recorded:
+		ranking_recorded = true
 		for i in range(players.size()):
 			var p := players[i]
 			if p.control_type != CagePlayer.ControlType.OFF and p.control_type != CagePlayer.ControlType.AI_BOT:
-				active_h.append(player_names[i])
-				if w != 0 and p.team_id == w:
-					winners_h.append(player_names[i])
-		var is_cup := state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH and state_manager.is_cup_over()
-		couch_lb.record_match(active_h, winners_h, is_cup)
+				var stats: Dictionary = player_match_stats.get(p, {}).duplicate()
+				stats["wins"] = int(w != 0 and p.team_id == w)
+				stats["team_goals"] = int(match_stats.goals.get(p.team_id, 0))
+				rankings.record_result(player_names[i], stats)
 		var lb_box_node := ui_lobby_panel.find_child("LbBox", true, false) as VBoxContainer if ui_lobby_panel else null
 		if lb_box_node:
-			couch_lb.populate_view(lb_box_node, "Tore")
+			_populate_rankings(lb_box_node)
 	if ui_stats_winner_lbl:
 		if w == 1:
 			ui_stats_winner_lbl.text = "🏆 " + tr("WIN_RED") + " 🏆"
@@ -1721,14 +1738,23 @@ func _on_ball_post_hit() -> void:
 func _on_player_jumped(p: CagePlayer) -> void:
 	if match_stats and is_instance_valid(p) and p.control_type != CagePlayer.ControlType.OFF:
 		match_stats.record_jump(p.team_id)
+		_count_player_stat(p, "jumps")
 
 func _on_player_tackled(p: CagePlayer) -> void:
 	if match_stats and is_instance_valid(p) and p.control_type != CagePlayer.ControlType.OFF:
 		match_stats.record_tackle(p.team_id)
+		_count_player_stat(p, "tackles")
 
 func _on_player_ball_hit(p: CagePlayer) -> void:
 	if match_stats and is_instance_valid(p) and p.control_type != CagePlayer.ControlType.OFF:
 		match_stats.record_shot(p.team_id)
+		_count_player_stat(p, "shots")
+
+func _count_player_stat(p: CagePlayer, stat: String) -> void:
+	if not player_match_stats.has(p):
+		player_match_stats[p] = {}
+	var stats: Dictionary = player_match_stats[p]
+	stats[stat] = stats.get(stat, 0) + 1
 
 func _refresh_all_localized_text() -> void:
 	if ui_title_label:
@@ -2329,6 +2355,8 @@ func start_match_from_lobby() -> void:
 		ui_stats_container.visible = false
 	if match_stats:
 		match_stats.reset()
+	player_match_stats.clear()
+	ranking_recorded = false
 	
 	ui_lobby_panel.visible = false
 	ui_hud_container.visible = true
@@ -2428,6 +2456,8 @@ func restart_game() -> void:
 		ui_stats_container.visible = false
 	if match_stats:
 		match_stats.reset()
+	player_match_stats.clear()
+	ranking_recorded = false
 	clear_power_ups()
 	reset_positions()
 	state_manager.reset_match()
