@@ -575,8 +575,17 @@ func _test_pause_and_options() -> bool:
 	assert(main_scene.ui_pause_resume_btn != null, "Pause resume button should exist")
 	assert(main_scene.ui_pause_powerup_btn != null, "Pause powerup toggle button should exist")
 	assert(main_scene.ui_hud_pause_btn != null, "HUD Pause button should exist")
-	assert(main_scene.ui_master_slider.focus_neighbor_bottom == NodePath("../BgmSlider"), "Master slider should route down to BGM slider")
-	assert(main_scene.ui_pause_resume_btn.focus_neighbor_bottom == NodePath("../FocusBtn"), "Resume button should route down to Focus button")
+	main_scene.pause_overlay.refresh_focus()
+	assert(main_scene.ui_master_slider.focus_neighbor_bottom == main_scene.ui_master_slider.get_path_to(main_scene.ui_bgm_slider), "Master slider should route down to BGM slider")
+	assert(main_scene.ui_pause_resume_btn.focus_neighbor_bottom == main_scene.ui_pause_resume_btn.get_path_to(main_scene.ui_pause_restart_btn), "Resume button should route down to Restart button")
+	assert(main_scene.pause_overlay != null, "ArcadePauseOverlay should be initialized")
+	assert(main_scene.ui_lobby_time_btn != null, "Lobby match duration button should exist")
+	var orig_duration := CageConfig.match_duration_seconds
+	CageConfig.cycle_match_duration(-1)
+	assert(CageConfig.match_duration_seconds == 120.0, "Match duration should step down to 120s")
+	main_scene.state_manager.start_match()
+	assert(main_scene.state_manager.time_remaining == 120.0, "Started match should use configured duration")
+	CageConfig.match_duration_seconds = orig_duration
 	
 	# Test toggling powerups from pause menu
 	var initial_powerups = CageConfig.powerups_enabled

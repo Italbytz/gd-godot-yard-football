@@ -37,8 +37,22 @@ const BALL_ANGULAR_DAMP: float = 0.15
 
 # Match-Regeln & Zeiten
 const MATCH_DURATION_SECONDS: float = 180.0 # 3 Minuten
+const MATCH_DURATIONS: Array[float] = [60.0, 90.0, 120.0, 180.0, 240.0, 300.0]
+static var match_duration_seconds: float = MATCH_DURATION_SECONDS
 const CELEBRATION_DURATION: float = 2.0
 const KICKOFF_DELAY: float = 2.0
+
+
+static func cycle_match_duration(step: int, wrap: bool = false) -> void:
+	var idx: int = MATCH_DURATIONS.find(match_duration_seconds)
+	if idx < 0:
+		idx = MATCH_DURATIONS.find(MATCH_DURATION_SECONDS)
+	var next_idx := posmod(idx + step, MATCH_DURATIONS.size()) if wrap else clampi(idx + step, 0, MATCH_DURATIONS.size() - 1)
+	match_duration_seconds = MATCH_DURATIONS[next_idx]
+
+
+static func match_duration_label() -> String:
+	return "%d s" % int(match_duration_seconds)
 
 # Kamera (Im Käfig platziert mit Übersicht und Distanz zum Spielgeschehen)
 const CAMERA_HEIGHT: float = 5.2

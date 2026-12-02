@@ -28,6 +28,7 @@ var _hint_lbl: Label
 var show_input_hints: bool = false
 var _title_lbl: Label
 var _accent_color: Color = Color(1.0, 0.78, 0.2)
+var _built: bool = false
 
 func _init() -> void:
 	name = "ArcadePauseOverlay"
@@ -36,6 +37,9 @@ func _init() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 func _ready() -> void:
+	if _built:
+		return
+	_built = true
 	theme = ArcadeTheme.build(_accent_color)
 	_build_ui()
 
@@ -190,7 +194,8 @@ func open() -> void:
 	if _sfx_slider:
 		_sfx_slider.set_value_no_signal(ArcadeNav.get_bus_linear(&"SFX", _sfx_slider.value))
 	visible = true
-	get_tree().paused = true
+	if is_inside_tree():
+		get_tree().paused = true
 	for ch in get_children():
 		if ch is CenterContainer and ch.get_child_count() > 0:
 			ArcadeNav.pop_in(ch.get_child(0) as Control)
@@ -199,7 +204,8 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
-	get_tree().paused = false
+	if is_inside_tree():
+		get_tree().paused = false
 	resumed.emit()
 
 func toggle() -> void:

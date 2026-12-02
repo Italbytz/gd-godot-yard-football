@@ -16,6 +16,7 @@ const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
 const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
+const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
 const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
@@ -83,6 +84,7 @@ var ui_lobby_theme_btn: Button
 var ui_lobby_powerup_btn: Button
 var ui_lobby_focus_btn: Button
 var ui_lobby_mode_btn: Button
+var ui_lobby_time_btn: Button
 var ui_lobby_start_btn: Button
 var player_names: Array[String] = ["P1", "P2", "P3", "P4"]
 var ui_slot_cards: Array[ArcadePlayerCard] = []
@@ -96,6 +98,8 @@ var ui_lb_label: Label
 var ui_lobby_gp_hint_lbl: Label
 
 # Pause & Options Menu
+var pause_overlay: ArcadePauseOverlay
+var _syncing_pause_close := false
 var ui_pause_container: Control
 var ui_pause_title_lbl: Label
 var ui_pause_options_title_lbl: Label
@@ -893,13 +897,24 @@ func _build_ui() -> void:
 	)
 	shell.match_box.add_child(ui_lobby_mode_btn)
 
+	ui_lobby_time_btn = _create_styled_button("◀ SPIELZEIT: %s ▶" % CageConfig.match_duration_label(), 16, Color(0.18, 0.22, 0.34, 0.95))
+	ui_lobby_time_btn.name = "LobbyTimeBtn"
+	ui_lobby_time_btn.custom_minimum_size = Vector2(380, 48)
+	ui_lobby_time_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	ui_lobby_time_btn.pressed.connect(func():
+		CageConfig.cycle_match_duration(1, true)
+		_update_lobby_ui()
+		_update_crazy_cage_summary()
+	)
+	shell.match_box.add_child(ui_lobby_time_btn)
+
 	ui_lobby_powerup_btn = _create_styled_button("POWER-UPS", 16, Color(0.15, 0.20, 0.28, 0.95))
 	ui_lobby_powerup_btn.name = "LobbyPowerupBtn"
 	ui_lobby_powerup_btn.custom_minimum_size = Vector2(380, 48)
 	ui_lobby_powerup_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ui_lobby_powerup_btn.pressed.connect(func(): toggle_powerups())
 	shell.match_box.add_child(ui_lobby_powerup_btn)
-	shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_powerup_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_time_btn, ui_lobby_powerup_btn])
 
 	ui_lobby_start_btn = shell._start_btn
 	ui_lobby_gp_hint_lbl = Label.new()
@@ -997,245 +1012,53 @@ func _create_styled_button(text: String, font_size: int = 18, bg_col: Color = Co
 	return btn
 
 func _build_pause_menu(canvas: CanvasLayer) -> void:
-	ui_pause_container = Control.new()
-	ui_pause_container.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui_pause_container.visible = false
-	ui_pause_container.mouse_filter = Control.MOUSE_FILTER_STOP
-	
-	var backdrop = ColorRect.new()
-	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.04, 0.07, 0.12, 0.88)
-	ui_pause_container.add_child(backdrop)
-	
-	var panel = Panel.new()
-	panel.position = Vector2(300, 50)
-	panel.size = Vector2(680, 620)
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = Color(0.07, 0.11, 0.18, 0.96)
-	sb.border_width_left = 3
-	sb.border_width_top = 3
-	sb.border_width_right = 3
-	sb.border_width_bottom = 3
-	sb.border_color = Color(0.2, 0.75, 1.0, 0.85)
-	sb.corner_radius_top_left = 12
-	sb.corner_radius_top_right = 12
-	sb.corner_radius_bottom_left = 12
-	sb.corner_radius_bottom_right = 12
-	panel.add_theme_stylebox_override("panel", sb)
-	ui_pause_container.add_child(panel)
-	
-	ui_pause_title_lbl = Label.new()
-	ui_pause_title_lbl.text = tr("PAUSE_TITLE")
-	ui_pause_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_title_lbl.position = Vector2(20, 16)
-	ui_pause_title_lbl.size = Vector2(640, 42)
-	ui_pause_title_lbl.add_theme_font_size_override("font_size", 32)
-	ui_pause_title_lbl.add_theme_color_override("font_color", Color(0.3, 0.85, 1.0))
-	panel.add_child(ui_pause_title_lbl)
-	
-	ui_pause_options_title_lbl = Label.new()
-	ui_pause_options_title_lbl.text = tr("OPTIONS_TITLE")
-	ui_pause_options_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_options_title_lbl.position = Vector2(20, 64)
-	ui_pause_options_title_lbl.size = Vector2(640, 24)
-	ui_pause_options_title_lbl.add_theme_font_size_override("font_size", 16)
-	ui_pause_options_title_lbl.add_theme_color_override("font_color", Color(0.7, 0.8, 0.95))
-	panel.add_child(ui_pause_options_title_lbl)
-	
-	var slider_start_y = 100
-	ui_master_lbl = Label.new()
-	ui_master_lbl.position = Vector2(40, slider_start_y)
-	ui_master_lbl.size = Vector2(240, 28)
-	ui_master_lbl.add_theme_font_size_override("font_size", 16)
-	panel.add_child(ui_master_lbl)
-	
-	ui_master_slider = HSlider.new()
-	ui_master_slider.position = Vector2(290, slider_start_y + 4)
-	ui_master_slider.size = Vector2(340, 24)
-	ui_master_slider.min_value = 0.0
-	ui_master_slider.max_value = 1.0
-	ui_master_slider.step = 0.05
-	ui_master_slider.value = 1.0
-	ui_master_slider.focus_mode = Control.FOCUS_ALL
-	ui_master_slider.focus_entered.connect(func():
-		if sound_manager:
-			sound_manager.play_ui_click()
-	)
-	ui_master_slider.value_changed.connect(func(val: float):
+	pause_overlay = ArcadePauseOverlay.new()
+	pause_overlay.set_arcade_accent(Color(0.28, 0.72, 1.0))
+	pause_overlay.resumed.connect(_on_pause_overlay_resumed)
+	pause_overlay.restarted.connect(restart_game)
+	pause_overlay.returned_to_lobby.connect(return_to_lobby)
+	pause_overlay.master_volume_changed.connect(func(val: float):
 		if sound_manager:
 			sound_manager.set_master_volume(val)
-		_update_volume_labels()
 	)
-	panel.add_child(ui_master_slider)
-	
-	ui_bgm_lbl = Label.new()
-	ui_bgm_lbl.position = Vector2(40, slider_start_y + 40)
-	ui_bgm_lbl.size = Vector2(240, 28)
-	ui_bgm_lbl.add_theme_font_size_override("font_size", 16)
-	panel.add_child(ui_bgm_lbl)
-	
-	ui_bgm_slider = HSlider.new()
-	ui_bgm_slider.position = Vector2(290, slider_start_y + 44)
-	ui_bgm_slider.size = Vector2(340, 24)
-	ui_bgm_slider.min_value = 0.0
-	ui_bgm_slider.max_value = 1.0
-	ui_bgm_slider.step = 0.05
-	ui_bgm_slider.value = 0.75
-	ui_bgm_slider.focus_mode = Control.FOCUS_ALL
-	ui_bgm_slider.focus_entered.connect(func():
-		if sound_manager:
-			sound_manager.play_ui_click()
-	)
-	ui_bgm_slider.value_changed.connect(func(val: float):
+	pause_overlay.music_volume_changed.connect(func(val: float):
 		if sound_manager:
 			sound_manager.set_bgm_volume(val)
-		_update_volume_labels()
 	)
-	panel.add_child(ui_bgm_slider)
-	
-	ui_sfx_lbl = Label.new()
-	ui_sfx_lbl.position = Vector2(40, slider_start_y + 80)
-	ui_sfx_lbl.size = Vector2(240, 28)
-	ui_sfx_lbl.add_theme_font_size_override("font_size", 16)
-	panel.add_child(ui_sfx_lbl)
-	
-	ui_sfx_slider = HSlider.new()
-	ui_sfx_slider.position = Vector2(290, slider_start_y + 84)
-	ui_sfx_slider.size = Vector2(340, 24)
-	ui_sfx_slider.min_value = 0.0
-	ui_sfx_slider.max_value = 1.0
-	ui_sfx_slider.step = 0.05
-	ui_sfx_slider.value = 1.0
-	ui_sfx_slider.focus_mode = Control.FOCUS_ALL
-	ui_sfx_slider.focus_entered.connect(func():
-		if sound_manager:
-			sound_manager.play_ui_click()
-	)
-	ui_sfx_slider.value_changed.connect(func(val: float):
+	pause_overlay.sfx_volume_changed.connect(func(val: float):
 		if sound_manager:
 			sound_manager.set_sfx_volume(val)
-		_update_volume_labels()
 	)
-	panel.add_child(ui_sfx_slider)
-	
-	_update_volume_labels()
-	
-	var btn_y = 228
-	var bw = 285
-	var bh = 40
-	
-	ui_pause_resume_btn = _create_styled_button(tr("PAUSE_RESUME"), 17, Color(0.12, 0.28, 0.22, 0.95))
-	ui_pause_resume_btn.position = Vector2(40, btn_y)
-	ui_pause_resume_btn.size = Vector2(bw, bh)
-	ui_pause_resume_btn.pressed.connect(func():
-		toggle_pause()
-	)
-	panel.add_child(ui_pause_resume_btn)
-	
-	ui_pause_restart_btn = _create_styled_button(tr("PAUSE_RESTART"), 17, Color(0.28, 0.18, 0.12, 0.95))
-	ui_pause_restart_btn.position = Vector2(350, btn_y)
-	ui_pause_restart_btn.size = Vector2(bw, bh)
-	ui_pause_restart_btn.pressed.connect(func():
-		toggle_pause()
-		restart_game()
-	)
-	panel.add_child(ui_pause_restart_btn)
-	
-	ui_pause_focus_btn = _create_styled_button("📷 FOKUS", 16, Color(0.12, 0.22, 0.32, 0.95))
-	ui_pause_focus_btn.position = Vector2(40, btn_y + 46)
-	ui_pause_focus_btn.size = Vector2(bw, bh)
-	ui_pause_focus_btn.pressed.connect(func():
-		cycle_gameplay_focus()
-	)
-	panel.add_child(ui_pause_focus_btn)
-	
-	ui_pause_theme_btn = _create_styled_button("🏟️ ARENA", 16)
-	ui_pause_theme_btn.position = Vector2(350, btn_y + 46)
-	ui_pause_theme_btn.size = Vector2(bw, bh)
-	ui_pause_theme_btn.pressed.connect(func():
-		cycle_arena_theme()
-		_update_pause_buttons_text()
-	)
-	panel.add_child(ui_pause_theme_btn)
-	
-	ui_pause_lang_btn = _create_styled_button("🌐 DE / EN", 16)
-	ui_pause_lang_btn.position = Vector2(40, btn_y + 92)
-	ui_pause_lang_btn.size = Vector2(bw, bh)
-	ui_pause_lang_btn.pressed.connect(func():
-		toggle_language()
-		_update_pause_buttons_text()
-	)
-	panel.add_child(ui_pause_lang_btn)
-	
-	ui_pause_fs_btn = _create_styled_button("🖥️ VOLLBILD", 16)
-	ui_pause_fs_btn.position = Vector2(350, btn_y + 92)
-	ui_pause_fs_btn.size = Vector2(bw, bh)
-	ui_pause_fs_btn.pressed.connect(func():
-		toggle_fullscreen()
-		_update_pause_buttons_text()
-	)
-	panel.add_child(ui_pause_fs_btn)
+	canvas.add_child(pause_overlay)
+	if not pause_overlay._built:
+		pause_overlay._ready()
 
-	ui_pause_powerup_btn = _create_styled_button("⚡ POWER-UPS", 16, Color(0.18, 0.16, 0.28, 0.95))
-	ui_pause_powerup_btn.position = Vector2(40, btn_y + 138)
-	ui_pause_powerup_btn.size = Vector2(bw, bh)
-	ui_pause_powerup_btn.pressed.connect(func():
+	ui_pause_container = pause_overlay
+	ui_master_slider = pause_overlay._master_slider
+	ui_bgm_slider = pause_overlay._music_slider
+	ui_sfx_slider = pause_overlay._sfx_slider
+	ui_pause_resume_btn = pause_overlay._resume_btn
+	ui_pause_restart_btn = pause_overlay._restart_btn
+	ui_pause_fs_btn = pause_overlay._fs_btn
+	ui_pause_lobby_btn = pause_overlay._lobby_btn
+
+	ui_pause_powerup_btn = pause_overlay.add_custom_button("⚡ POWER-UPS", func():
 		toggle_powerups()
 		_update_pause_buttons_text()
 	)
-	panel.add_child(ui_pause_powerup_btn)
-	
-	ui_pause_lobby_btn = _create_styled_button(tr("PAUSE_LOBBY"), 16, Color(0.25, 0.10, 0.10, 0.95))
-	ui_pause_lobby_btn.position = Vector2(350, btn_y + 138)
-	ui_pause_lobby_btn.size = Vector2(bw, bh)
-	ui_pause_lobby_btn.pressed.connect(func():
-		toggle_pause()
-		return_to_lobby()
+	ui_pause_focus_btn = pause_overlay.add_custom_button("📷 FOKUS", func():
+		cycle_gameplay_focus()
+		_update_pause_buttons_text()
 	)
-	panel.add_child(ui_pause_lobby_btn)
-	
-	ui_pause_ctrl_title_lbl = Label.new()
-	ui_pause_ctrl_title_lbl.text = tr("CONTROLS_TITLE")
-	ui_pause_ctrl_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_ctrl_title_lbl.position = Vector2(20, 420)
-	ui_pause_ctrl_title_lbl.size = Vector2(640, 24)
-	ui_pause_ctrl_title_lbl.add_theme_font_size_override("font_size", 15)
-	ui_pause_ctrl_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	panel.add_child(ui_pause_ctrl_title_lbl)
-	
-	ui_pause_ctrl_p1_lbl = Label.new()
-	ui_pause_ctrl_p1_lbl.text = tr("CONTROLS_P1")
-	ui_pause_ctrl_p1_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_ctrl_p1_lbl.position = Vector2(20, 448)
-	ui_pause_ctrl_p1_lbl.size = Vector2(640, 22)
-	ui_pause_ctrl_p1_lbl.add_theme_font_size_override("font_size", 14)
-	panel.add_child(ui_pause_ctrl_p1_lbl)
-	
-	ui_pause_ctrl_p2_lbl = Label.new()
-	ui_pause_ctrl_p2_lbl.text = tr("CONTROLS_P2")
-	ui_pause_ctrl_p2_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_ctrl_p2_lbl.position = Vector2(20, 472)
-	ui_pause_ctrl_p2_lbl.size = Vector2(640, 22)
-	ui_pause_ctrl_p2_lbl.add_theme_font_size_override("font_size", 14)
-	panel.add_child(ui_pause_ctrl_p2_lbl)
-	
-	ui_pause_ctrl_gp_lbl = Label.new()
-	ui_pause_ctrl_gp_lbl.text = tr("CONTROLS_GAMEPAD")
-	ui_pause_ctrl_gp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_ctrl_gp_lbl.position = Vector2(20, 496)
-	ui_pause_ctrl_gp_lbl.size = Vector2(640, 22)
-	ui_pause_ctrl_gp_lbl.add_theme_font_size_override("font_size", 14)
-	panel.add_child(ui_pause_ctrl_gp_lbl)
-	
-	ui_pause_ctrl_focus_lbl = Label.new()
-	ui_pause_ctrl_focus_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ui_pause_ctrl_focus_lbl.position = Vector2(20, 520)
-	ui_pause_ctrl_focus_lbl.size = Vector2(640, 22)
-	ui_pause_ctrl_focus_lbl.add_theme_font_size_override("font_size", 14)
-	ui_pause_ctrl_focus_lbl.add_theme_color_override("font_color", Color(0.4, 0.85, 1.0))
-	panel.add_child(ui_pause_ctrl_focus_lbl)
-	
-	canvas.add_child(ui_pause_container)
+	ui_pause_theme_btn = pause_overlay.add_custom_button("🏟️ ARENA", func():
+		cycle_arena_theme()
+		_update_pause_buttons_text()
+	)
+	ui_pause_lang_btn = pause_overlay.add_custom_button("🌐 DE / EN", func():
+		toggle_language()
+		_update_pause_buttons_text()
+	)
+	_update_pause_buttons_text()
 
 func _build_stats_menu(canvas: CanvasLayer) -> void:
 	ui_stats_container = Control.new()
@@ -1376,12 +1199,12 @@ func _build_stats_menu(canvas: CanvasLayer) -> void:
 			sound_manager.play_ui_click()
 		ui_stats_container.visible = false
 		if state_manager and state_manager.current_match_mode != CageStateManager.MatchMode.SINGLE_MATCH and not state_manager.is_cup_over():
-			state_manager.start_next_cup_match(CageConfig.MATCH_DURATION_SECONDS)
+			state_manager.start_next_cup_match(CageConfig.match_duration_seconds)
 			if camera:
 				camera.target_nodes = [ball] + players
 		else:
 			if state_manager:
-				state_manager.start_series(CageConfig.MATCH_DURATION_SECONDS)
+				state_manager.start_series(CageConfig.match_duration_seconds)
 			if camera:
 				camera.target_nodes = [ball] + players
 	)
@@ -1423,7 +1246,7 @@ func _setup_focus_routing() -> void:
 	if is_instance_valid(ui_pause_lobby_btn):
 		ui_pause_lobby_btn.name = "LobbyBtn"
 
-	if is_instance_valid(ui_master_slider) and is_instance_valid(ui_pause_lobby_btn):
+	if not pause_overlay and is_instance_valid(ui_master_slider) and is_instance_valid(ui_pause_lobby_btn):
 		ui_master_slider.focus_neighbor_top = NodePath("../LobbyBtn")
 		ui_master_slider.focus_neighbor_bottom = NodePath("../BgmSlider")
 		
@@ -1522,7 +1345,7 @@ func _update_crazy_cage_summary() -> void:
 		elif p.control_type != CagePlayer.ControlType.OFF:
 			humans += 1
 	var mode_txt := state_manager.get_mode_name() if state_manager else "EINZELMATCH"
-	(ui_lobby_panel as ArcadeMenuShell).set_summary("%d Mensch(en) + %d KI-Bot(s)   •   2v2   •   %s" % [humans, bots, mode_txt])
+	(ui_lobby_panel as ArcadeMenuShell).set_summary("%d Mensch(en) + %d KI-Bot(s)   •   2v2   •   %s   •   %s" % [humans, bots, mode_txt, CageConfig.match_duration_label()])
 
 func _update_volume_labels() -> void:
 	if ui_master_lbl and ui_master_slider:
@@ -1624,24 +1447,46 @@ func cycle_gameplay_focus() -> void:
 func toggle_pause() -> void:
 	if state_manager.current_state == CageStateManager.MatchState.LOBBY or state_manager.current_state == CageStateManager.MatchState.MATCH_OVER:
 		return
-	is_game_paused = !is_game_paused
-	if ui_pause_container:
-		ui_pause_container.visible = is_game_paused
-		if is_game_paused:
-			_update_volume_labels()
+	if is_game_paused:
+		if pause_overlay:
+			pause_overlay.close()
+		else:
+			_on_pause_overlay_resumed()
+	else:
+		is_game_paused = true
+		if pause_overlay:
 			_update_pause_buttons_text()
-			if is_instance_valid(ui_pause_resume_btn) and ui_pause_resume_btn.is_inside_tree():
-				ui_pause_resume_btn.grab_focus()
+			pause_overlay.open()
+		if is_instance_valid(ui_hud_pause_btn):
+			ui_hud_pause_btn.visible = false
+		for p in players:
+			p.freeze = true
+		if ball:
+			ball.freeze = true
+		if sound_manager:
+			sound_manager.play_ui_click()
+		if touch_overlay:
+			touch_overlay.set_gameplay_active(false)
+
+
+func _on_pause_overlay_resumed() -> void:
+	if _syncing_pause_close:
+		return
+	_syncing_pause_close = true
+	is_game_paused = false
+	if is_inside_tree() and get_tree().paused:
+		get_tree().paused = false
 	if is_instance_valid(ui_hud_pause_btn):
-		ui_hud_pause_btn.visible = !is_game_paused and !(touch_overlay and touch_overlay.is_touch_active)
+		ui_hud_pause_btn.visible = !(touch_overlay and touch_overlay.is_touch_active)
 	for p in players:
-		p.freeze = is_game_paused
+		p.freeze = false
 	if ball:
-		ball.freeze = is_game_paused
+		ball.freeze = false
 	if sound_manager:
 		sound_manager.play_ui_click()
 	if touch_overlay:
-		touch_overlay.set_gameplay_active(!is_game_paused)
+		touch_overlay.set_gameplay_active(true)
+	_syncing_pause_close = false
 
 func _populate_rankings(box: VBoxContainer) -> void:
 	rankings.populate_view(box, "wins", {"wins": "SIEGE", "team_goals": "TEAMTORE", "shots": "SCHÜSSE", "tackles": "TACKLES", "jumps": "SPRÜNGE"}, rankings_eternal, -1, "team_goals")
@@ -1812,6 +1657,9 @@ func _update_lobby_ui() -> void:
 			btn_fmt = "🏟️ ARENA: %s"
 		ui_lobby_theme_btn.text = btn_fmt % dname
 	
+	if ui_lobby_time_btn:
+		ui_lobby_time_btn.text = "◀ SPIELZEIT: %s ▶" % CageConfig.match_duration_label()
+
 	if ui_lobby_powerup_btn:
 		var p_status = tr("STATUS_ENABLED") if CageConfig.powerups_enabled else tr("STATUS_DISABLED")
 		ui_lobby_powerup_btn.text = "⚡ POWER-UPS: " + p_status
@@ -1995,6 +1843,26 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 
 		if state_manager.current_state == CageStateManager.MatchState.LOBBY:
+			if ui_lobby_panel is ArcadeMenuShell and (ui_lobby_panel as ArcadeMenuShell).visible and (ui_lobby_panel as ArcadeMenuShell).current_page == ArcadeMenuShell.Page.MATCH:
+				var match_step := -1 if event.is_action_pressed("ui_left") else (1 if event.is_action_pressed("ui_right") else 0)
+				if match_step != 0:
+					var focused := get_viewport().gui_get_focus_owner()
+					if focused == ui_lobby_time_btn:
+						CageConfig.cycle_match_duration(match_step, false)
+						_update_lobby_ui()
+						_update_crazy_cage_summary()
+						get_viewport().set_input_as_handled()
+						return
+					elif focused == ui_lobby_mode_btn and state_manager:
+						state_manager.cycle_match_mode()
+						ui_lobby_mode_btn.text = state_manager.get_mode_name()
+						_update_crazy_cage_summary()
+						get_viewport().set_input_as_handled()
+						return
+					elif focused == ui_lobby_powerup_btn:
+						toggle_powerups()
+						get_viewport().set_input_as_handled()
+						return
 			if event.keycode == KEY_1:
 				cycle_player_slot(0)
 			elif event.keycode == KEY_2:

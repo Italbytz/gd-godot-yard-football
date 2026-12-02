@@ -60,12 +60,12 @@ func get_wins_needed() -> int:
 		_:
 			return 1
 
-func start_series(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+func start_series(duration: float = -1.0) -> void:
 	series_wins = {1: 0, 2: 0}
 	current_round_number = 1
 	start_match(duration)
 
-func start_next_cup_match(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+func start_next_cup_match(duration: float = -1.0) -> void:
 	current_round_number += 1
 	start_match(duration)
 
@@ -91,10 +91,10 @@ func enter_lobby() -> void:
 	current_state = MatchState.LOBBY
 	state_changed.emit(current_state)
 
-func start_match(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+func start_match(duration: float = -1.0) -> void:
 	scores = {1: 0, 2: 0}
 	last_scoring_team = 0
-	time_remaining = duration
+	time_remaining = CageConfig.match_duration_seconds if duration < 0.0 else duration
 	celebration_timer = 0.0
 	warmup_timer = 3.0
 	current_state = MatchState.WARMUP
@@ -103,7 +103,7 @@ func start_match(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
 	score_updated.emit(2, 0)
 	timer_updated.emit(time_remaining)
 
-func reset_match(duration: float = CageConfig.MATCH_DURATION_SECONDS) -> void:
+func reset_match(duration: float = -1.0) -> void:
 	start_match(duration)
 
 func start_play() -> void:
