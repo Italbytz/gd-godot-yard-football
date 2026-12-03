@@ -140,6 +140,45 @@ func _init_themes() -> void:
 			"ball_emission_color": Color(0.0, 0.95, 1.0),
 			"ball_emission_energy": 2.5, # Stark leuchtender Ball
 			"turf_puff_color": Color(0.0, 0.95, 1.0) # Cyan-Plasmafunken
+		},
+		{
+			"id": "jamaican_yard",
+			"name_key": "THEME_YARD",
+			"default_name": "Kingston Yard (Jamaika)",
+			"sky_type": "panorama",
+			"skybox_path": "res://assets/textures/rooftop_skybox.jpg",
+			"sun_color": Color(1.0, 0.92, 0.70), # Warmes karibisches Sonnenlicht
+			"sun_energy": 1.85,
+			"sun_rotation": Vector3(-42, 35, 0),
+			"sun_shadow_opacity": 0.25,
+			"sun_shadow_blur": 3.5,
+			"floodlight_color": Color(1.0, 0.85, 0.22), # Goldene Yard-Lichter
+			"floodlight_energy": 0.85,
+			"ambient_color": Color(0.55, 0.72, 0.58),
+			"ambient_energy": 1.2,
+			"glow_bloom": 0.12,
+			"glow_intensity": 0.3,
+			"floor_texture": "res://assets/textures/rooftop_court_floor.png",
+			"floor_color": Color(0.24, 0.74, 0.36), # Sattes Jamaika-Grün
+			"floor_roughness": 0.84,
+			"floor_metallic": 0.02,
+			"floor_uv_scale": Vector3(1.0, 1.0, 1.0),
+			"board_color": Color(0.08, 0.09, 0.08), # Tiefschwarze Banden
+			"board_roughness": 0.35,
+			"board_metallic": 0.15,
+			"fence_texture": "res://assets/textures/chainlink_fence.png",
+			"fence_color": Color(1.0, 0.82, 0.08, 0.90), # Goldgelber Käfigzaun
+			"fence_roughness": 0.28,
+			"fence_metallic": 0.45,
+			"goal_post_color": Color(1.0, 0.82, 0.0), # Jamaika-Gold
+			"goal_emission_enabled": false,
+			"player_glow_enabled": false,
+			"ball_pent_color": Color(0.05, 0.05, 0.05), # Schwarz
+			"ball_hex_color": Color(0.0, 0.61, 0.23), # Jamaika-Grün
+			"ball_seam_color": Color(1.0, 0.82, 0.0), # Goldene Nähte
+			"ball_emission_color": Color.BLACK,
+			"ball_emission_energy": 0.0,
+			"turf_puff_color": Color(0.22, 0.78, 0.34) # Grüner Rasenstaub
 		}
 	]
 

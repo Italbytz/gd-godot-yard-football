@@ -427,12 +427,12 @@ func _test_power_ups() -> bool:
 	return true
 
 func _test_theme_manager() -> bool:
-	print("[10/10] Testing CageThemeManager & Starter Arena Themes (Industrial, Sunny, Cyber)...")
+	print("[10/10] Testing CageThemeManager & Starter Arena Themes (Industrial, Sunny, Cyber, Yard)...")
 	var tm = CageThemeManager.new()
-	assert(tm.get_theme_count() == 3, "There should be exactly 3 starter themes")
+	assert(tm.get_theme_count() == 4, "There should be 4 starter themes")
 	var themes = tm.get_themes()
 	
-	var expected_ids = ["industrial", "sunny_rooftop", "cyber_neon"]
+	var expected_ids = ["industrial", "sunny_rooftop", "cyber_neon", "jamaican_yard"]
 	for id in expected_ids:
 		var found = false
 		for t in themes:
@@ -455,6 +455,8 @@ func _test_theme_manager() -> bool:
 	assert(str(t1["id"]) == "sunny_rooftop", "Second theme should be sunny_rooftop")
 	var t2 = tm.cycle_theme()
 	assert(str(t2["id"]) == "cyber_neon", "Third theme should be cyber_neon")
+	var t3 = tm.cycle_theme()
+	assert(str(t3["id"]) == "jamaican_yard", "Fourth theme should be jamaican_yard")
 	var t_wrap = tm.cycle_theme()
 	assert(str(t_wrap["id"]) == "industrial", "Cycle should wrap back to industrial")
 	

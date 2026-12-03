@@ -47,6 +47,7 @@ PUP_COLLECTED_TITLE,SPIELER %d: %s,PLAYER %d: %s
 THEME_INDUSTRIAL,Industrie-Käfig (Nacht),Industrial Cage (Night)
 THEME_SUNNY,Sonnendach (Sommer),Sunny Rooftop (Summer)
 THEME_CYBER,Cyber Neon (Synthwave),Cyber Neon (Synthwave)
+THEME_YARD,Kingston Yard (Jamaika),Kingston Yard (Jamaica)
 THEME_STATUS_BANNER,ARENA: %s,ARENA: %s
 LOBBY_THEME_BTN,"🏟️ ARENA: %s","🏟️ ARENA: %s"
 PAUSE_TITLE,SPIEL PAUSIERT,GAME PAUSED
