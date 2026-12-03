@@ -1,4 +1,4 @@
-# Couch Football (Godot 4 — Crazy Cage Soccer)
+# Yard Football (Godot 4 — Crazy Cage Soccer)
 
 Die Arcade-Ansichten zeigen einzelne Matchergebnisse und eine ewige Rangliste nach Siegen mit Schüssen, Tackles und Sprüngen menschlicher Spieler. **Teamtore** zählen die Tore des jeweiligen Teams, nicht persönliche Tore. Beide Listen beginnen neu; alte Daten bleiben erhalten.
 
@@ -74,11 +74,11 @@ Aus der Sammlung *"5 Chiptunes (Action)"* von **Juhani Junkala (SubspaceAudio)**
 ## 🚀 Export & GitHub Release (v0.2.5)
 
 Automatisierte Multiplattform-Builds werden per GitHub Actions (`.github/workflows/export.yml`) bei jedem Git-Tag `v*` erstellt:
-- **Windows Desktop:** `CrazyCageFootball-Windows.zip` (`.exe`)
-- **Linux:** `CrazyCageFootball-Linux.zip` (`.x86_64`)
-- **macOS:** `CrazyCageFootball-macOS.zip` (`.app`)
-- **Web (HTML5):** `CrazyCageFootball-Web.zip` (`index.html`)
-- **iOS / iPadOS:** Natives Xcode-Projekt via Export-Preset `iOS` (`builds/ios/CrazyCageFootball.xcodeproj`)
+- **Windows Desktop:** `YardFootball-Windows.zip` (`.exe`)
+- **Linux:** `YardFootball-Linux.zip` (`.x86_64`)
+- **macOS:** `YardFootball-macOS.zip` (`.app`)
+- **Web (HTML5):** `YardFootball-Web.zip` (`index.html`)
+- **iOS / iPadOS:** Natives Xcode-Projekt via Export-Preset `iOS` (`builds/ios/YardFootball.xcodeproj`)
 
 Der macOS-Build ist nur ad-hoc signiert und nicht notarisiert; Gatekeeper kann heruntergeladene Builds blockieren.
 
