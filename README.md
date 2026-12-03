@@ -1,4 +1,4 @@
-# Crazy Cage Football (Godot 4 3D)
+# Couch Football (Godot 4 — Crazy Cage Soccer)
 
 Die Arcade-Ansichten zeigen einzelne Matchergebnisse und eine ewige Rangliste nach Siegen mit Schüssen, Tackles und Sprüngen menschlicher Spieler. **Teamtore** zählen die Tore des jeweiligen Teams, nicht persönliche Tore. Beide Listen beginnen neu; alte Daten bleiben erhalten.
 
