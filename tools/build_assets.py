@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import wave
 from pathlib import Path
 import numpy as np
 
@@ -119,7 +120,12 @@ def _render_midi_loop_to_ogg(name: str, bpm: int, bars_count: int, events: list,
     header = b"MThd" + struct.pack(">IHHH", 6, 0, 1, tpq)
     track = b"MTrk" + struct.pack(">I", len(trk_data)) + bytes(trk_data)
 
-    tmp_mid = MUSIC_DIR / f"_tmp_{name}.mid"
+    midi_dir = MUSIC_DIR / "midi"
+    midi_dir.mkdir(parents=True, exist_ok=True)
+    gdignore = midi_dir / ".gdignore"
+    if not gdignore.exists():
+        gdignore.write_text("", encoding="utf-8")
+    tmp_mid = midi_dir / f"{name}.mid"
     tmp_wav = MUSIC_DIR / f"_tmp_{name}.wav"
     out_ogg = MUSIC_DIR / f"{name}.ogg"
     tmp_mid.write_bytes(header + track)
@@ -160,7 +166,7 @@ def _render_midi_loop_to_ogg(name: str, bpm: int, bars_count: int, events: list,
         ["ffmpeg", "-y", "-i", str(tmp_wav), "-ac", "2", "-c:a", "vorbis", "-strict", "-2", "-b:a", "192k", str(out_ogg)],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-    tmp_mid.unlink(missing_ok=True)
+    # Keep .mid for DAW / Logic Pro import
     tmp_wav.unlink(missing_ok=True)
     print("  -> Music:", out_ogg.name)
 
@@ -282,6 +288,35 @@ def generate_arena_soundtracks() -> None:
             for s, p, d in [(0, chd[0] + 12, 3), (3, chd[1] + 12, 3), (6, chd[2] + 12, 6), (12, chd[3] + 12, 4)]:
                 _add_note(ev_cyb, 0, p, 110, t0 + s * s16, d * s16 - 20)
     _render_midi_loop_to_ogg("music_cyber_neon", 126, 8, ev_cyb, tpq)
+
+    # 5. Jamaican Yard Theme: "Kingston Reggae" (108 BPM, 4 bars, C Major)
+    ev_yard = [
+        (0, b"\xFF\x51\x03" + struct.pack(">I", int(60_000_000 / 108))[1:]),
+        (0, bytes([0xC0, 114])), (0, bytes([0xC1, 33])), (0, bytes([0xC2, 16])),  # Steel Drums, Bass, Drawbar Organ
+        (0, bytes([0xB0, 91, 85])), (0, bytes([0xB2, 91, 75])), (0, bytes([0xB9, 91, 55])),
+    ]
+    yard_bars = [(36, [48, 52, 55]), (43, [55, 59, 62]), (45, [57, 60, 64]), (41, [53, 57, 60])]
+    yard_mel = [(0, 0, 2), (3, 2, 2), (6, 1, 2), (8, 2, 3), (12, 1, 2), (14, 0, 2)]
+    for lp in range(2):
+        off = lp * 4 * bar_len
+        for bi, (root, chd) in enumerate(yard_bars):
+            t0 = off + bi * bar_len
+            for s in [0, 3, 8, 10, 14]:
+                _add_note(ev_yard, 1, root, 114, t0 + s * s16, s16 * 2 - 10)
+            for s in [2, 6, 10, 14]:
+                for p in chd:
+                    _add_note(ev_yard, 2, p + 12, 82, t0 + s * s16, s16)
+            for s, idx, d in yard_mel:
+                _add_note(ev_yard, 0, chd[idx] + 24, 106, t0 + s * s16, d * s16 - 12)
+            for s in range(16):
+                st = t0 + s * s16
+                if s in (0, 8):
+                    _add_note(ev_yard, 9, 36, 118, st, s16 * 2)
+                if s == 8:
+                    _add_note(ev_yard, 9, 37, 106, st, s16 * 2)
+                if s % 2 == 0:
+                    _add_note(ev_yard, 9, 42, 74 if s % 4 == 0 else 58, st, s16)
+    _render_midi_loop_to_ogg("music_jamaican_yard", 108, 4, ev_yard, tpq)
 
 
 def main() -> None:
