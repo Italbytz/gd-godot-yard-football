@@ -108,17 +108,29 @@ def _render_midi_loop_to_ogg(name: str, bpm: int, bars_count: int, events: list,
     if not (shutil.which("fluidsynth") and shutil.which("ffmpeg") and sf2):
         return
 
-    events.sort(key=lambda e: e[0])
-    trk_data = bytearray()
-    last_t = 0
+    channel_names = {0: "Lead", 1: "Bass", 2: "Chords / Brass", 3: "Strings / Pad", 9: "Drums"}
+    meta_events = [e for e in events if e[1] and e[1][0] == 0xFF]
+    by_channel: dict[int, list] = {}
     for t, msg in events:
-        trk_data.extend(_vlq(t - last_t))
-        trk_data.extend(msg)
-        last_t = t
-    trk_data.extend(_vlq(0) + b"\xFF\x2F\x00")
+        if msg and msg[0] != 0xFF:
+            by_channel.setdefault(msg[0] & 0x0F, []).append((t, msg))
 
-    header = b"MThd" + struct.pack(">IHHH", 6, 0, 1, tpq)
-    track = b"MTrk" + struct.pack(">I", len(trk_data)) + bytes(trk_data)
+    def _enc(trk_ev: list, tname: str) -> bytes:
+        td = bytearray()
+        nb = tname.encode("ascii", errors="replace")
+        td.extend(_vlq(0) + b"\xFF\x03" + _vlq(len(nb)) + nb)
+        lt = 0
+        for t, msg in sorted(trk_ev, key=lambda e: e[0]):
+            td.extend(_vlq(max(0, t - lt)))
+            td.extend(msg)
+            lt = t
+        td.extend(_vlq(0) + b"\xFF\x2F\x00")
+        return b"MTrk" + struct.pack(">I", len(td)) + bytes(td)
+
+    tracks = [_enc(meta_events, "Tempo")]
+    for ch in sorted(by_channel.keys()):
+        tracks.append(_enc(by_channel[ch], channel_names.get(ch, f"Track {ch + 1}")))
+    midi_bytes = b"MThd" + struct.pack(">IHHH", 6, 1, len(tracks), tpq) + b"".join(tracks)
 
     midi_dir = MUSIC_DIR / "midi"
     midi_dir.mkdir(parents=True, exist_ok=True)
@@ -128,7 +140,7 @@ def _render_midi_loop_to_ogg(name: str, bpm: int, bars_count: int, events: list,
     tmp_mid = midi_dir / f"{name}.mid"
     tmp_wav = MUSIC_DIR / f"_tmp_{name}.wav"
     out_ogg = MUSIC_DIR / f"{name}.ogg"
-    tmp_mid.write_bytes(header + track)
+    tmp_mid.write_bytes(midi_bytes)
 
     subprocess.run(
         ["fluidsynth", "-ni", "-R", "1", "-C", "1", "-g", "1.0", "-F", str(tmp_wav), "-r", "44100", sf2, str(tmp_mid)],
