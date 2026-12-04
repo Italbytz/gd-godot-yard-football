@@ -16,6 +16,7 @@ const ArcadeNav = preload("res://addons/arcade_ui/arcade_nav.gd")
 const ArcadeTheme = preload("res://addons/arcade_ui/arcade_theme.gd")
 const ArcadePlayerCard = preload("res://addons/arcade_ui/arcade_player_card.gd")
 const ArcadeMenuShell = preload("res://addons/arcade_ui/arcade_menu_shell.gd")
+const ArcadeSplashOverlay = preload("res://addons/arcade_ui/arcade_splash_overlay.gd")
 const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.gd")
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
@@ -144,6 +145,7 @@ const SLOT_CONTROL_OPTIONS = [
 ]
 
 func _ready() -> void:
+	add_child(ArcadeSplashOverlay.new())
 	match_stats = CageMatchStats.new()
 	_init_translations()
 	state_manager = CageStateManager.new()
