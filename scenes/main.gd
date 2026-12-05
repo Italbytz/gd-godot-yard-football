@@ -887,17 +887,26 @@ func _build_ui() -> void:
 	shell.wire_subpage_focus(ArcadeMenuShell.Page.ARENA, [ui_lobby_theme_btn, ui_lobby_focus_btn])
 
 	# Subpage: MATCH & REGELN
-	ui_lobby_mode_btn = _create_styled_button(state_manager.get_mode_name() if state_manager else "EINZELMATCH", 16, Color(0.18, 0.22, 0.34, 0.95))
-	ui_lobby_mode_btn.name = "LobbyModeBtn"
-	ui_lobby_mode_btn.custom_minimum_size = Vector2(380, 48)
-	ui_lobby_mode_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	ui_lobby_mode_btn.pressed.connect(func():
+	const ArcadeTournament = preload("res://addons/arcade_ui/arcade_tournament.gd")
+	var series_ctrls := ArcadeTournament.build_match_controls(shell.match_box, ArcadeTournament.Mode.SINGLE, 3, 2, 10, func(m: int, tgt: int):
 		if state_manager:
-			state_manager.cycle_match_mode()
-			ui_lobby_mode_btn.text = state_manager.get_mode_name()
-			_update_crazy_cage_summary()
+			state_manager.custom_target_wins = 0
+			state_manager.custom_fixed_rounds = 0
+			match m:
+				ArcadeTournament.Mode.SINGLE:
+					state_manager.current_match_mode = CageStateManager.MatchMode.SINGLE_MATCH
+				ArcadeTournament.Mode.FIRST_TO:
+					state_manager.current_match_mode = CageStateManager.MatchMode.BEST_OF_3
+					state_manager.custom_target_wins = tgt
+				ArcadeTournament.Mode.FIXED_ROUNDS:
+					state_manager.current_match_mode = CageStateManager.MatchMode.BEST_OF_5
+					state_manager.custom_fixed_rounds = tgt
+		_update_crazy_cage_summary()
 	)
-	shell.match_box.add_child(ui_lobby_mode_btn)
+	ui_lobby_mode_btn = series_ctrls["mode_btn"]
+	var ui_lobby_target_btn: Button = series_ctrls["target_btn"]
+	ui_lobby_mode_btn.name = "LobbyModeBtn"
+	ui_lobby_target_btn.name = "LobbyTargetBtn"
 
 	ui_lobby_time_btn = _create_styled_button("◀ SPIELZEIT: %s ▶" % CageConfig.match_duration_label(), 16, Color(0.18, 0.22, 0.34, 0.95))
 	ui_lobby_time_btn.name = "LobbyTimeBtn"
@@ -916,7 +925,7 @@ func _build_ui() -> void:
 	ui_lobby_powerup_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	ui_lobby_powerup_btn.pressed.connect(func(): toggle_powerups())
 	shell.match_box.add_child(ui_lobby_powerup_btn)
-	shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_time_btn, ui_lobby_powerup_btn])
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.MATCH, [ui_lobby_mode_btn, ui_lobby_target_btn, ui_lobby_time_btn, ui_lobby_powerup_btn])
 
 	ui_lobby_start_btn = shell._start_btn
 	ui_lobby_gp_hint_lbl = Label.new()

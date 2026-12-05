@@ -30,6 +30,8 @@ signal match_finished(winning_team: int)
 
 var current_state: MatchState = MatchState.LOBBY
 var current_match_mode: MatchMode = MatchMode.SINGLE_MATCH
+var custom_target_wins: int = 0
+var custom_fixed_rounds: int = 0
 var series_wins: Dictionary = {1: 0, 2: 0}
 var current_round_number: int = 1
 var time_remaining: float = CageConfig.MATCH_DURATION_SECONDS
@@ -52,6 +54,8 @@ func get_mode_name() -> String:
 			return "EINZELMATCH"
 
 func get_wins_needed() -> int:
+	if custom_target_wins > 0:
+		return custom_target_wins
 	match current_match_mode:
 		MatchMode.BEST_OF_3:
 			return 2
@@ -70,7 +74,9 @@ func start_next_cup_match(duration: float = -1.0) -> void:
 	start_match(duration)
 
 func is_cup_over() -> bool:
-	if current_match_mode == MatchMode.SINGLE_MATCH:
+	if custom_fixed_rounds > 0:
+		return current_round_number >= custom_fixed_rounds
+	if current_match_mode == MatchMode.SINGLE_MATCH and custom_target_wins <= 0:
 		return true
 	var needed := get_wins_needed()
 	return series_wins[1] >= needed or series_wins[2] >= needed
