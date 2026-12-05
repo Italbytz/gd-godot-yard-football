@@ -105,7 +105,7 @@ func _init_themes() -> void:
 		{
 			"id": "cyber_neon",
 			"name_key": "THEME_CYBER",
-			"default_name": "Cyber Neon (Synthwave)",
+			"default_name": "Shibuya Neon",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/cyber_skybox.jpg",
 			"sun_color": Color(0.85, 0.55, 1.0), # Strahlendes UV / Synthwave-Licht
@@ -144,7 +144,7 @@ func _init_themes() -> void:
 		{
 			"id": "jamaican_yard",
 			"name_key": "THEME_YARD",
-			"default_name": "Kingston Yard (Jamaika)",
+			"default_name": "Negril",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/rooftop_skybox.jpg",
 			"sun_color": Color(1.0, 0.92, 0.70), # Warmes karibisches Sonnenlicht
@@ -183,7 +183,7 @@ func _init_themes() -> void:
 		{
 			"id": "soundsystem_yard",
 			"name_key": "THEME_SOUNDSYSTEM",
-			"default_name": "Soundsystem Yard (Dancehall)",
+			"default_name": "Kingston Yard",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/sky_soundsystem_yard.png",
 			"sun_color": Color(1.0, 0.76, 0.45),
