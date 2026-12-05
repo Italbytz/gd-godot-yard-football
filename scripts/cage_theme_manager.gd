@@ -29,7 +29,7 @@ func _init_themes() -> void:
 		{
 			"id": "industrial",
 			"name_key": "THEME_INDUSTRIAL",
-			"default_name": "Industrie-Käfig (Nacht)",
+			"default_name": "Standard",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/cage_skybox.jpg",
 			"sun_color": Color(1.0, 0.98, 0.95),
@@ -66,7 +66,7 @@ func _init_themes() -> void:
 		{
 			"id": "sunny_rooftop",
 			"name_key": "THEME_SUNNY",
-			"default_name": "Sonnendach (Sommer)",
+			"default_name": "Rio",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/rooftop_skybox.jpg",
 			"sun_color": Color(1.0, 0.98, 0.92),
@@ -105,7 +105,7 @@ func _init_themes() -> void:
 		{
 			"id": "cyber_neon",
 			"name_key": "THEME_CYBER",
-			"default_name": "Shibuya Neon",
+			"default_name": "Shibuya",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/cyber_skybox.jpg",
 			"sun_color": Color(0.85, 0.55, 1.0), # Strahlendes UV / Synthwave-Licht
@@ -183,7 +183,7 @@ func _init_themes() -> void:
 		{
 			"id": "soundsystem_yard",
 			"name_key": "THEME_SOUNDSYSTEM",
-			"default_name": "Kingston Yard",
+			"default_name": "Kingston",
 			"sky_type": "panorama",
 			"skybox_path": "res://assets/textures/sky_soundsystem_yard.png",
 			"sun_color": Color(1.0, 0.76, 0.45),
