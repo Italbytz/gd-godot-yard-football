@@ -947,7 +947,7 @@ func _build_ui() -> void:
 	)
 	shell.extra_box.add_child(lb_toggle)
 	var lb_reset_btn := Button.new()
-	lb_reset_btn.text = "Bestenliste zurücksetzen"
+	lb_reset_btn.text = "BESTENLISTE ZURÜCKSETZEN"
 	lb_reset_btn.custom_minimum_size = Vector2(280, 40)
 	lb_reset_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lb_reset_btn.pressed.connect(func() -> void:
