@@ -1737,6 +1737,8 @@ func _update_score_label() -> void:
 		ui_score_label.text = "RED  %d : %d  BLUE" % [state_manager.scores[1], state_manager.scores[2]]
 
 func _unhandled_input(event: InputEvent) -> void:
+	if ui_name_modal and ui_name_modal.visible:
+		return
 	if event is InputEventJoypadButton and event.pressed:
 		match event.button_index:
 			JOY_BUTTON_A:
@@ -1883,8 +1885,6 @@ func _unhandled_input(event: InputEvent) -> void:
 						ui_banner_label.visible = true
 						ui_banner_label.text = "TOUCH CONTROLS: ON" if active else "TOUCH CONTROLS: OFF"
 					_update_lobby_ui()
-			elif event.keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
-				start_match_from_lobby()
 		else:
 			if event.keycode == KEY_ESCAPE or event.keycode == KEY_P:
 				toggle_pause()

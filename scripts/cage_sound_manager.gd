@@ -61,6 +61,10 @@ func _setup_bgm_player() -> void:
 	_bgm_player.bus = "Master"
 	_bgm_player.stream = stream_menu_bgm if stream_menu_bgm else stream_bgm
 	_bgm_player.volume_db = BGM_BASE_VOLUME_DB
+	_bgm_player.finished.connect(func() -> void:
+		if bgm_enabled and _bgm_player.stream != null:
+			_bgm_player.play()
+	)
 	add_child(_bgm_player)
 
 func _get_available_player() -> AudioStreamPlayer:
