@@ -429,10 +429,10 @@ func _test_power_ups() -> bool:
 func _test_theme_manager() -> bool:
 	print("[10/10] Testing CageThemeManager & Starter Arena Themes (Industrial, Sunny, Cyber, Yard)...")
 	var tm = CageThemeManager.new()
-	assert(tm.get_theme_count() == 5, "There should be 5 starter themes")
+	assert(tm.get_theme_count() == 4, "There should be 4 starter themes")
 	var themes = tm.get_themes()
 	
-	var expected_ids = ["industrial", "sunny_rooftop", "cyber_neon", "jamaican_yard", "soundsystem_yard"]
+	var expected_ids = ["industrial", "cyber_neon", "jamaican_yard", "soundsystem_yard"]
 	for id in expected_ids:
 		var found = false
 		for t in themes:
@@ -452,13 +452,11 @@ func _test_theme_manager() -> bool:
 	var t0 = tm.get_current_theme()
 	assert(str(t0["id"]) == "industrial", "Theme should be industrial")
 	var t1 = tm.cycle_theme()
-	assert(str(t1["id"]) == "sunny_rooftop", "Second theme should be sunny_rooftop")
+	assert(str(t1["id"]) == "cyber_neon", "Second theme should be cyber_neon")
 	var t2 = tm.cycle_theme()
-	assert(str(t2["id"]) == "cyber_neon", "Third theme should be cyber_neon")
+	assert(str(t2["id"]) == "jamaican_yard", "Third theme should be jamaican_yard")
 	var t3 = tm.cycle_theme()
-	assert(str(t3["id"]) == "jamaican_yard", "Fourth theme should be jamaican_yard")
-	var t4 = tm.cycle_theme()
-	assert(str(t4["id"]) == "soundsystem_yard", "Fifth theme should be soundsystem_yard")
+	assert(str(t3["id"]) == "soundsystem_yard", "Fourth theme should be soundsystem_yard")
 	var t_wrap = tm.cycle_theme()
 	assert(str(t_wrap["id"]) == "industrial", "Cycle should wrap back to industrial")
 	
@@ -478,14 +476,14 @@ func _test_theme_manager() -> bool:
 	assert(main_scene.corner_floodlight_fixtures.size() == 4, "All 4 corner floodlight fixtures must exist")
 	assert(main_scene.stadium_light.shadow_opacity <= 0.6, "Sun shadow opacity should be softened")
 	
-	# Switch to Sunny Rooftop
-	main_scene.theme_manager.set_theme_by_id("sunny_rooftop")
+	# Switch to Negril (jamaican_yard)
+	main_scene.theme_manager.set_theme_by_id("jamaican_yard")
 	main_scene.apply_theme(main_scene.theme_manager.get_current_theme(), true)
-	var floor_mat_sunny = main_scene.floor_inst.material_override as StandardMaterial3D
-	assert(floor_mat_sunny != null, "Floor material should be StandardMaterial3D")
-	assert(floor_mat_sunny.roughness >= 0.75, "Sunny rooftop floor roughness should match config")
-	assert(floor_mat_sunny.albedo_texture != null, "Sunny rooftop should have court texture loaded")
-	assert(main_scene.corner_floodlights[0].light_energy > 0.5, "Corner floodlights should be active in Sunny Rooftop")
+	var floor_mat_negril = main_scene.floor_inst.material_override as StandardMaterial3D
+	assert(floor_mat_negril != null, "Floor material should be StandardMaterial3D")
+	assert(floor_mat_negril.roughness >= 0.75, "Negril floor roughness should match config")
+	assert(floor_mat_negril.albedo_texture != null, "Negril should have court texture loaded")
+	assert(main_scene.corner_floodlights[0].light_energy > 0.5, "Corner floodlights should be active in Negril")
 	
 	# Switch to Cyber Neon
 	main_scene.theme_manager.set_theme_by_id("cyber_neon")

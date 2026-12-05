@@ -64,45 +64,6 @@ func _init_themes() -> void:
 			"turf_puff_color": Color(0.2, 0.75, 0.25)
 		},
 		{
-			"id": "sunny_rooftop",
-			"name_key": "THEME_SUNNY",
-			"default_name": "Rio",
-			"sky_type": "panorama",
-			"skybox_path": "res://assets/textures/rooftop_skybox.jpg",
-			"sun_color": Color(1.0, 0.98, 0.92),
-			"sun_energy": 1.75,
-			"sun_rotation": Vector3(-45, 30, 0),
-			"sun_shadow_opacity": 0.24,
-			"sun_shadow_blur": 3.8,
-			"floodlight_color": Color(1.0, 0.97, 0.92),
-			"floodlight_energy": 0.75,
-			"ambient_color": Color(0.65, 0.75, 0.90),
-			"ambient_energy": 1.15,
-			"glow_bloom": 0.08,
-			"glow_intensity": 0.2,
-			"floor_texture": "res://assets/textures/rooftop_court_floor.png",
-			"floor_color": Color(1.0, 1.0, 1.0),
-			"floor_roughness": 0.82,
-			"floor_metallic": 0.02,
-			"floor_uv_scale": Vector3(1.0, 1.0, 1.0),
-			"board_color": Color(0.95, 0.95, 0.98), # Saubere weiße Sportbanden
-			"board_roughness": 0.35,
-			"board_metallic": 0.1,
-			"fence_texture": "res://assets/textures/chainlink_fence.png",
-			"fence_color": Color(1.0, 1.0, 1.0, 0.88), # Weiß lackierter Sportkäfig
-			"fence_roughness": 0.3,
-			"fence_metallic": 0.35,
-			"goal_post_color": Color(1.0, 0.88, 0.15), # Strahlend sonnengelbe Pfosten
-			"goal_emission_enabled": false,
-			"player_glow_enabled": false,
-			"ball_pent_color": Color(0.96, 0.22, 0.42), # Sommer-Pink
-			"ball_hex_color": Color(1.0, 0.86, 0.12), # Sommer-Neongelb
-			"ball_seam_color": Color(0.2, 0.1, 0.12),
-			"ball_emission_color": Color.BLACK,
-			"ball_emission_energy": 0.0,
-			"turf_puff_color": Color(0.92, 0.65, 0.45) # Tartan-/Ziegelstaub
-		},
-		{
 			"id": "cyber_neon",
 			"name_key": "THEME_CYBER",
 			"default_name": "Shibuya",
@@ -156,7 +117,7 @@ func _init_themes() -> void:
 			"floodlight_energy": 0.85,
 			"ambient_color": Color(0.55, 0.72, 0.58),
 			"ambient_energy": 1.2,
-			"glow_bloom": 0.12,
+			"glow_bloom": 0.08,
 			"glow_intensity": 0.3,
 			"floor_texture": "res://assets/textures/rooftop_court_floor.png",
 			"floor_color": Color(0.24, 0.74, 0.36), # Sattes Jamaika-Grün

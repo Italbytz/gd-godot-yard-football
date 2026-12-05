@@ -344,7 +344,6 @@ func _synthesize_all_sounds() -> void:
 		
 	var theme_tracks := {
 		"industrial": "res://audio/music/music_industrial.ogg",
-		"sunny_rooftop": "res://audio/music/music_sunny_rooftop.ogg",
 		"cyber_neon": "res://audio/music/music_cyber_neon.ogg",
 		"jamaican_yard": "res://audio/music/music_jamaican_yard.ogg",
 		"soundsystem_yard": "res://audio/music/music_soundsystem_yard.ogg",
