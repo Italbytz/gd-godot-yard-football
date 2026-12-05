@@ -343,6 +343,7 @@ func _synthesize_all_sounds() -> void:
 		"sunny_rooftop": "res://audio/music/music_sunny_rooftop.ogg",
 		"cyber_neon": "res://audio/music/music_cyber_neon.ogg",
 		"jamaican_yard": "res://audio/music/music_jamaican_yard.ogg",
+		"soundsystem_yard": "res://audio/music/music_soundsystem_yard.ogg",
 	}
 	for tid in theme_tracks.keys():
 		var t_path: String = theme_tracks[tid]
