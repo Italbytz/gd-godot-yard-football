@@ -21,6 +21,7 @@ const ArcadePauseOverlay = preload("res://addons/arcade_ui/arcade_pause_overlay.
 const ArcadeDefaults = preload("res://addons/arcade_ui/arcade_defaults.gd")
 const ArcadeLeaderboard = preload("res://addons/arcade_ui/arcade_leaderboard.gd")
 const ArcadeRankings = preload("res://addons/arcade_ui/arcade_rankings.gd")
+const ArcadeLeaderboardView = preload("res://addons/arcade_ui/arcade_leaderboard_view.gd")
 const ArcadeNameModal = preload("res://addons/arcade_ui/arcade_name_modal.gd")
 
 var theme_manager: CageThemeManager
@@ -92,6 +93,7 @@ var player_names: Array[String] = ["P1", "P2", "P3", "P4"]
 var ui_slot_cards: Array[ArcadePlayerCard] = []
 var couch_lb: ArcadeLeaderboard
 var rankings: ArcadeRankings
+var ui_lb_view: ArcadeLeaderboardView
 var rankings_eternal := false
 var ranking_recorded := false
 var player_match_stats := {}
@@ -946,11 +948,22 @@ func _build_ui() -> void:
 
 	# Subpage: BESTENLISTE
 	shell.enable_extra_page("BESTENLISTE")
-	const ArcadeLeaderboardView = preload("res://addons/arcade_ui/arcade_leaderboard_view.gd")
-	var lb_view := ArcadeLeaderboardView.new()
-	lb_view.setup(rankings, {"wins": "SIEGE", "team_goals": "TEAMTORE", "shots": "SCHÜSSE", "tackles": "TACKLES", "jumps": "SPRÜNGE"}, "wins", "team_goals")
-	shell.extra_box.add_child(lb_view)
-	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [lb_view.toggle_btn, lb_view.reset_btn])
+	ui_lb_view = ArcadeLeaderboardView.new()
+	ui_lb_view.setup(rankings, {}, "goal_diff", "team_goals", null, true, {
+		"highscores": {
+			"metric": "goal_diff",
+			"tie_breaker": "team_goals",
+			"columns": {"goal_diff": "TOR-DIFF", "team_goals": "TEAMTORE", "shots": "SCHÜSSE", "tackles": "TACKLES"},
+			"options": {"min_wins": 1},
+		},
+		"eternal": {
+			"metric": "damped_win_rate",
+			"tie_breaker": "wins",
+			"columns": {"win_rate": "SIEG-%", "wins": "SIEGE", "team_goals": "TEAMTORE", "shots": "SCHÜSSE"},
+		},
+	})
+	shell.extra_box.add_child(ui_lb_view)
+	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [ui_lb_view.toggle_btn, ui_lb_view.reset_btn])
 
 	ui_name_modal = ArcadeNameModal.new()
 	ui_name_modal.name_confirmed.connect(func(idx: int, new_name: String) -> void:
@@ -1485,8 +1498,9 @@ func _on_pause_overlay_resumed() -> void:
 		touch_overlay.set_gameplay_active(true)
 	_syncing_pause_close = false
 
-func _populate_rankings(box: VBoxContainer) -> void:
-	rankings.populate_view(box, "wins", {"wins": "SIEGE", "team_goals": "TEAMTORE", "shots": "SCHÜSSE", "tackles": "TACKLES", "jumps": "SPRÜNGE"}, rankings_eternal, -1, "team_goals")
+func _populate_rankings(_box: VBoxContainer = null) -> void:
+	if ui_lb_view:
+		ui_lb_view.refresh()
 
 func show_match_stats() -> void:
 	if not ui_stats_container:
@@ -1508,12 +1522,13 @@ func show_match_stats() -> void:
 			var p := players[i]
 			if p.control_type != CagePlayer.ControlType.OFF and p.control_type != CagePlayer.ControlType.AI_BOT:
 				var stats: Dictionary = player_match_stats.get(p, {}).duplicate()
+				var opp_team := 2 if p.team_id == 1 else 1
 				stats["wins"] = int(w != 0 and p.team_id == w)
 				stats["team_goals"] = int(match_stats.goals.get(p.team_id, 0))
+				stats["opp_goals"] = int(match_stats.goals.get(opp_team, 0))
 				rankings.record_result(player_names[i], stats)
-		var lb_box_node := ui_lobby_panel.find_child("LbBox", true, false) as VBoxContainer if ui_lobby_panel else null
-		if lb_box_node:
-			_populate_rankings(lb_box_node)
+		if ui_lb_view:
+			ui_lb_view.refresh()
 	if ui_stats_winner_lbl:
 		if w == 1:
 			ui_stats_winner_lbl.text = "🏆 " + tr("WIN_RED") + " 🏆"
