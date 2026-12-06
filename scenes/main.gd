@@ -965,6 +965,35 @@ func _build_ui() -> void:
 	shell.extra_box.add_child(ui_lb_view)
 	shell.wire_subpage_focus(ArcadeMenuShell.Page.EXTRA, [ui_lb_view.toggle_btn, ui_lb_view.reset_btn])
 
+	shell.enable_help_page("HILFE")
+	var help_lbl := RichTextLabel.new()
+	help_lbl.bbcode_enabled = true
+	help_lbl.scroll_active = true
+	help_lbl.custom_minimum_size = Vector2(740, 320)
+	help_lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	help_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var pu_lines: Array[String] = [
+		"[color=#66aaff][b]STEUERUNG:[/b][/color]",
+		"  • [b]Spieler 1:[/b] WASD + Leertaste (Schuss / Tackle) + E (Sprung)",
+		"  • [b]Spieler 2:[/b] Pfeiltasten + Enter (Schuss / Tackle) + Shift (Sprung)",
+		"  • [b]Gamepad:[/b] Linker Stick + A (Schuss / Tackle) + B / X (Sprung)",
+		"",
+		"[color=#ffaa44][b]ZIEL:[/b][/color]",
+		"  1v1 oder 2v2 Käfig-Fußball (RED vs BLUE) — der Ball prallt von allen Banden ab.",
+		"",
+		"[color=#66ff66][b]POWER-UPS:[/b][/color]",
+	]
+	for pu_t in [
+		CageConfig.PowerUpType.SUPER_SHOT,
+		CageConfig.PowerUpType.SPEED_BOOTS,
+		CageConfig.PowerUpType.MAGNET_FOOT,
+		CageConfig.PowerUpType.FREEZE_TACKLE,
+		CageConfig.PowerUpType.CAGE_SHAKER,
+	]:
+		pu_lines.append("  • [b]%s:[/b] %s" % [CagePowerUp.get_type_name(pu_t), CagePowerUp.get_explanation(pu_t)])
+	help_lbl.text = "\n".join(pu_lines)
+	shell.help_box.add_child(help_lbl)
+
 	ui_name_modal = ArcadeNameModal.new()
 	ui_name_modal.name_confirmed.connect(func(idx: int, new_name: String) -> void:
 		player_names[idx] = new_name
