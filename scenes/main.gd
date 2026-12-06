@@ -70,6 +70,7 @@ var ui_score_label: Label
 var ui_timer_label: Label
 var ui_banner_label: Label
 var ui_hud_container: Control
+var ui_hud_bar: ArcadeHudBar
 var ui_powerup_banner: Panel
 var ui_powerup_title: Label
 var ui_powerup_desc: Label
@@ -724,19 +725,30 @@ func _build_ui() -> void:
 	ui_hud_container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui_hud_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(ui_hud_container)
+
+	ui_hud_bar = ArcadeHudBar.new()
+	ui_hud_container.add_child(ui_hud_bar)
+	ui_hud_bar.setup_slots(["RED", "BLUE"], [Color(0.95, 0.25, 0.25), Color(0.25, 0.55, 1.0)], 2)
+	ui_hud_bar.set_compact(true)
+	ui_hud_bar.offset_left = 76
+	ui_hud_bar.offset_right = -76
+	if theme_manager:
+		ui_hud_bar.set_center_subtitle(theme_manager.get_theme_display_name(theme_manager.get_current_theme()).to_upper())
 	
-	# Score Center
+	# Score Center (legacy hidden, kept for compatibility)
 	ui_score_label = Label.new()
 	ui_score_label.text = "RED  0 : 0  BLUE"
+	ui_score_label.visible = false
 	ui_score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui_score_label.position = Vector2(440, 20)
 	ui_score_label.size = Vector2(400, 50)
 	ui_score_label.add_theme_font_size_override("font_size", 38)
 	ui_hud_container.add_child(ui_score_label)
 	
-	# Timer
+	# Timer (legacy hidden, kept for compatibility)
 	ui_timer_label = Label.new()
 	ui_timer_label.text = "03:00"
+	ui_timer_label.visible = false
 	ui_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ui_timer_label.position = Vector2(540, 75)
 	ui_timer_label.size = Vector2(200, 35)
@@ -1735,6 +1747,9 @@ func toggle_p2_bot() -> void:
 func _update_score_label() -> void:
 	if ui_score_label and state_manager:
 		ui_score_label.text = "RED  %d : %d  BLUE" % [state_manager.scores[1], state_manager.scores[2]]
+	if ui_hud_bar and state_manager:
+		ui_hud_bar.set_score(0, int(state_manager.scores.get(1, 0)))
+		ui_hud_bar.set_score(1, int(state_manager.scores.get(2, 0)))
 
 func _unhandled_input(event: InputEvent) -> void:
 	if ui_name_modal and ui_name_modal.visible:
@@ -1953,6 +1968,8 @@ func cycle_arena_theme() -> void:
 func apply_theme(t: Dictionary, is_live_switch: bool = false) -> void:
 	if t.is_empty():
 		return
+	if ui_hud_bar and theme_manager:
+		ui_hud_bar.set_center_subtitle(theme_manager.get_theme_display_name(t).to_upper())
 		
 	# 1. World Environment & Sky
 	if world_env and world_env.environment:
@@ -2408,4 +2425,6 @@ func _on_timer_updated(time_remaining: float) -> void:
 		var mins = int(time_remaining) / 60
 		var secs = int(time_remaining) % 60
 		ui_timer_label.text = "%02d:%02d" % [mins, secs]
+	if ui_hud_bar:
+		ui_hud_bar.set_timer(time_remaining)
 
