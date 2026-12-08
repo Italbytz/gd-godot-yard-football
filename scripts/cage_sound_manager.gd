@@ -68,8 +68,8 @@ func _setup_bgm_player() -> void:
 	add_child(_bgm_player)
 
 func _get_available_player() -> AudioStreamPlayer:
-	if _players.is_empty():
-		return null
+	if _players.is_empty() or DisplayServer.get_name() == "headless":
+		return null  # keine SFX in Tests/CI -> keine offenen Playbacks beim Beenden
 	var p = _players[_current_player_idx]
 	_current_player_idx = (_current_player_idx + 1) % _players.size()
 	return p
@@ -78,6 +78,8 @@ func _get_available_player() -> AudioStreamPlayer:
 func play_menu_bgm() -> void:
 	if not is_inside_tree() or not bgm_enabled or not _bgm_player or not _bgm_player.is_inside_tree():
 		return
+	if DisplayServer.get_name() == "headless":
+		return  # keine Musik in Tests/CI -> keine offenen Playbacks beim Beenden
 	if _bgm_player.stream != stream_menu_bgm or not _bgm_player.playing:
 		_bgm_player.stop()
 		_bgm_player.stream = stream_menu_bgm
@@ -87,6 +89,8 @@ func play_menu_bgm() -> void:
 func play_match_bgm() -> void:
 	if not is_inside_tree() or not bgm_enabled or not _bgm_player or not _bgm_player.is_inside_tree():
 		return
+	if DisplayServer.get_name() == "headless":
+		return  # keine Musik in Tests/CI -> keine offenen Playbacks beim Beenden
 	if _bgm_player.stream != stream_match_bgm or not _bgm_player.playing:
 		_bgm_player.stop()
 		_bgm_player.stream = stream_match_bgm
@@ -96,6 +100,8 @@ func play_match_bgm() -> void:
 func play_bgm() -> void:
 	if not is_inside_tree() or not bgm_enabled or not _bgm_player or not _bgm_player.is_inside_tree():
 		return
+	if DisplayServer.get_name() == "headless":
+		return  # keine Musik in Tests/CI -> keine offenen Playbacks beim Beenden
 	if not _bgm_player.playing:
 		if _bgm_player.stream == stream_menu_bgm:
 			play_menu_bgm()
