@@ -821,6 +821,7 @@ func _build_ui() -> void:
 	
 	# --- Pre-Match Hauptmenü (ClanBomber-Stil via ArcadeMenuShell) ---
 	var shell := ArcadeMenuShell.new(tr("LOBBY_TITLE"))
+	shell.auto_lobby_music = false  # Spiel spielt eigene Menümusik (sonst laufen zwei Tracks gleichzeitig)
 	shell.apply_theme_preset(ArcadeTheme.Preset.SPORTS_BLUE)
 	shell.start_requested.connect(start_match_from_lobby)
 	shell.master_volume_changed.connect(func(v: float) -> void:
