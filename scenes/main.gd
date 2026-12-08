@@ -97,6 +97,11 @@ var ui_lb_view: ArcadeLeaderboardView
 var rankings_eternal := false
 var ranking_recorded := false
 var player_match_stats := {}
+
+const CROWD_SHADER := preload("res://assets/shaders/stadium_crowd.gdshader")
+const GOAL_SHOCKWAVE_SHADER := preload("res://assets/shaders/goal_shockwave.gdshader")
+var _crowd_mat: ShaderMaterial
+var _crowd_cheer: float = 0.0
 var ui_name_modal: ArcadeNameModal
 var ui_lb_label: Label
 var ui_lobby_gp_hint_lbl: Label
@@ -148,7 +153,13 @@ const SLOT_CONTROL_OPTIONS = [
 ]
 
 func _ready() -> void:
-	add_child(ArcadeLogoIntro.new())
+	var has_qa_shot := false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			has_qa_shot = true
+			break
+	if not has_qa_shot:
+		add_child(ArcadeLogoIntro.new())
 	match_stats = CageMatchStats.new()
 	_init_translations()
 	state_manager = CageStateManager.new()
@@ -168,6 +179,92 @@ func _ready() -> void:
 		sound_manager.play_menu_bgm()
 	if is_instance_valid(ui_lobby_start_btn) and ui_lobby_start_btn.is_inside_tree():
 		ui_lobby_start_btn.grab_focus()
+	_setup_gpu_crowd()
+	_handle_qa_cli_args()
+
+
+func _setup_gpu_crowd() -> void:
+	var crowd := MultiMeshInstance3D.new()
+	crowd.name = "GpuStadiumCrowd"
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	var count := 160
+	mm.instance_count = count
+
+	var cap := CapsuleMesh.new()
+	cap.radius = 0.22
+	cap.height = 0.72
+	_crowd_mat = ShaderMaterial.new()
+	_crowd_mat.shader = CROWD_SHADER
+	cap.material = _crowd_mat
+	mm.mesh = cap
+	crowd.multimesh = mm
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260409
+	var half_x := CageConfig.CAGE_WIDTH_X * 0.5 - 0.8
+	var idx := 0
+	for side_z: float in [-1.0, 1.0]:
+		for row in range(2):
+			var per_row := 40
+			for i in range(per_row):
+				if idx >= count:
+					break
+				var x: float = lerpf(-half_x, half_x, float(i) / float(per_row - 1)) + rng.randf_range(-0.14, 0.14)
+				var z: float = side_z * (CageConfig.CAGE_DEPTH_Z * 0.5 + 1.35 + float(row) * 1.15)
+				var y: float = 0.55 + float(row) * 0.65
+				mm.set_instance_transform(idx, Transform3D(Basis(), Vector3(x, y, z)))
+				var team_val := 0.1 if x < -2.0 else (0.9 if x > 2.0 else 0.5)
+				mm.set_instance_custom_data(idx, Color(rng.randf_range(0.0, TAU), rng.randf_range(0.85, 1.2), team_val, 0.0))
+				idx += 1
+	add_child(crowd)
+
+
+func _spawn_goal_shockwave(pos: Vector3, scoring_team: int) -> void:
+	_crowd_cheer = 1.0
+	if not is_inside_tree():
+		return
+	var wave := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(7.5, 7.5)
+	wave.mesh = plane
+	wave.position = Vector3(pos.x, 0.14, pos.z)
+	var mat := ShaderMaterial.new()
+	mat.shader = GOAL_SHOCKWAVE_SHADER
+	mat.set_shader_parameter("u_progress", 0.0)
+	mat.set_shader_parameter("u_color", Color(0.15, 0.85, 1.0) if scoring_team == 1 else Color(1.0, 0.25, 0.65))
+	wave.material_override = mat
+	add_child(wave)
+	var tw := create_tween()
+	tw.tween_method(func(v: float) -> void:
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("u_progress", v)
+	, 0.0, 1.0, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(wave.queue_free)
+
+
+func _handle_qa_cli_args() -> void:
+	var shot_path := ""
+	var wait_sec := 1.2
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--shot="):
+			shot_path = arg.substr(7)
+		elif arg.begins_with("--wait="):
+			wait_sec = maxf(0.1, float(arg.substr(7)))
+	if shot_path.is_empty():
+		return
+	for p in players:
+		if is_instance_valid(p):
+			p.control_type = CagePlayer.ControlType.AI_BOT
+	start_match_from_lobby()
+	await get_tree().create_timer(wait_sec).timeout
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null:
+		var err := img.save_png(shot_path)
+		print("[QA] Saved screenshot to %s (err=%d)" % [shot_path, err])
+	get_tree().quit(0)
 
 func _init_translations() -> void:
 	for lang in ["de", "en"]:
@@ -513,6 +610,7 @@ func _build_goal(side: int, scoring_team: int) -> void:
 				juice_manager.spawn_goal_confetti(Vector3(goal_center_x, CageConfig.GOAL_HEIGHT * 0.5, 0))
 				juice_manager.trigger_goal_flash(Vector3(goal_center_x, CageConfig.GOAL_HEIGHT * 0.6, 0), scoring_team)
 				juice_manager.trigger_shake(0.8)
+			_spawn_goal_shockwave(Vector3(goal_center_x, 0.14, 0), scoring_team)
 			state_manager.trigger_goal(scoring_team)
 	)
 	add_child(area)
@@ -2321,6 +2419,10 @@ func return_to_lobby() -> void:
 		ui_lobby_start_btn.grab_focus()
 
 func _process(delta: float) -> void:
+	if _crowd_cheer > 0.0:
+		_crowd_cheer = maxf(0.0, _crowd_cheer - delta * 0.35)
+		if _crowd_mat:
+			_crowd_mat.set_shader_parameter("u_cheer_intensity", _crowd_cheer)
 	if is_game_paused:
 		return
 		
