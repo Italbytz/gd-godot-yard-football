@@ -7,44 +7,26 @@ Generates:
 """
 
 import math
+import sys
 from pathlib import Path
 import bpy
 
-MODELS_DIR = Path(__file__).resolve().parent.parent / "assets" / "models"
+ROOT = Path(__file__).resolve().parent.parent
+_PKG_ROOT = ROOT.parents[4] / "packages" / "godot" / "godot-asset-pipeline"
+if _PKG_ROOT.is_dir() and str(_PKG_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PKG_ROOT))
+
+from godot_asset_pipeline.blender import add_bevel, clear_scene, create_material, export_glb  # noqa: E402
+
+MODELS_DIR = ROOT / "assets" / "models"
 MODELS_DIR.mkdir(parents=True, exist_ok=True)
-
-
-def clear_scene() -> None:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-
-
-def create_material(name: str, color: tuple, metallic: float = 0.7, roughness: float = 0.3, emission: tuple = None):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = color
-        bsdf.inputs["Metallic"].default_value = metallic
-        bsdf.inputs["Roughness"].default_value = roughness
-        if emission is not None:
-            if "Emission Color" in bsdf.inputs:
-                bsdf.inputs["Emission Color"].default_value = emission
-                bsdf.inputs["Emission Strength"].default_value = 3.0
-    return mat
-
-
-def add_bevel(obj, width: float = 0.02, segments: int = 2) -> None:
-    mod = obj.modifiers.new(name="Bevel", type="BEVEL")
-    mod.width = width
-    mod.segments = segments
-    mod.limit_method = "ANGLE"
 
 
 def build_floodlight_tower() -> None:
     clear_scene()
     mat_steel = create_material("Steel", (0.22, 0.25, 0.30, 1.0), metallic=0.85, roughness=0.35)
     mat_housing = create_material("Housing", (0.12, 0.14, 0.18, 1.0), metallic=0.6, roughness=0.4)
-    mat_lens = create_material("Lens", (0.95, 0.98, 1.0, 1.0), metallic=0.1, roughness=0.1, emission=(0.95, 0.98, 1.0, 1.0))
+    mat_lens = create_material("Lens", (0.95, 0.98, 1.0, 1.0), metallic=0.1, roughness=0.1, emission=(0.95, 0.98, 1.0, 1.0), emission_strength=3.0)
 
     # Vertical Mast
     bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.12, depth=3.2, location=(0, 0, 1.6))
@@ -74,11 +56,7 @@ def build_floodlight_tower() -> None:
         bpy.ops.object.transform_apply(scale=True)
         lens.data.materials.append(mat_lens)
 
-    bpy.ops.export_scene.gltf(
-        filepath=str(MODELS_DIR / "floodlight_tower.glb"),
-        export_format="GLB",
-        export_apply=True,
-    )
+    export_glb(MODELS_DIR / "floodlight_tower.glb")
 
 
 if __name__ == "__main__":
