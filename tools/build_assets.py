@@ -23,11 +23,11 @@ MUSIC_DIR = ROOT / "audio" / "music"
 SFX_DIR.mkdir(parents=True, exist_ok=True)
 MUSIC_DIR.mkdir(parents=True, exist_ok=True)
 
-_PKG_ROOT = ROOT.parents[4] / "packages" / "godot" / "godot-asset-pipeline"
+_PKG_ROOT = ROOT.parents[4] / "packages" / "python" / "pypi-agentic-asset-pipeline"
 if _PKG_ROOT.is_dir() and str(_PKG_ROOT) not in sys.path:
     sys.path.insert(0, str(_PKG_ROOT))
 
-from godot_asset_pipeline import generate_normal_map, save_dsp_ogg
+from agentic_asset_pipeline import generate_normal_map, save_dsp_ogg
 
 
 def generate_floor_normal_maps() -> None:
